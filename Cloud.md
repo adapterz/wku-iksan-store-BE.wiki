@@ -1,0 +1,246 @@
+# 배포(Cloud) 담당 작업 기록 
+
+> 이 문서는 다음에 배포 담당을 맡을 팀원이 처음부터 헤매지 않도록,
+> 실제로 겪었던 과정·문제·해결법·느낀 점을 순서대로 남긴 기록입니다.
+
+# 기본 정보
+
+* **작성자:** Bio(조지혁)
+* **내용 범위:** M0 -> M0-1 -> M1 -> M2
+* **직무:** Cloud(배포)
+---
+
+## 1. 배포를 맡았을 때 실제로 어떤 일을 했는가
+
+### 1) 레포 기본 세팅부터 시작
+
+가장 먼저 GitHub 레포 상태를 점검했습니다. `.gitignore`가 비어있고 `.env`가 이미 git에 커밋돼 있는 걸 발견해서, `.gitignore`(node_modules, .env 등)를 채우고 `.env.example`(실제 값 없이 항목 이름만) 만드는 것부터 시작했습니다. 이 작업 하나도 `feature/deploy-env` 브랜치를 새로 만들어서 진행 → PR → 팀원 승인 → `develop` 머지 → 브랜치 삭제, 이 사이클을 그대로 따랐습니다.
+
+### 2) AWS 인프라 준비
+
+- EC2 인스턴스 1대 생성 (팀 전체가 공유하는 단일 서버 원칙)
+- 보안그룹에서 SSH(22), 웹(3000), MySQL(3306), HTTP/HTTPS(80/443) 포트 개방
+- EC2 안에 MySQL 8 설치 → 팀 공용 DB(`iksanshop`)와 계정(`teamuser`) 생성, 권한 부여
+- 메모리 부족(911MB 중 여유 79MB)으로 SSH가 자주 끊기는 걸 확인하고 스왑 메모리 1GB 추가
+
+### 3) 서버 실행 환경 구성
+
+- EC2에 SSH로 접속해서 Node.js 24 LTS(NodeSource 저장소 이용), pm2를 설치
+- `ecosystem.config.js` 작성(배포 담당 몫으로, `app.js`를 pm2가 관리하도록 하는 설정) → 별도 브랜치로 작업해서 PR·머지
+
+### 4) 실제 배포 실행
+
+- EC2에 레포를 `git clone`하고 `develop` 브랜치로 전환
+- EC2 안에서 `.env` 파일을 직접 생성, `SESSION_SECRET`은 랜덤 문자열로 생성
+- `npm install` → `pm2 start ecosystem.config.js` → `pm2 status`로 정상 기동 확인
+
+### 5) 배포 확인 중 발견한 문제 대응
+
+- 브라우저로 공인 IP 접속했을 때 "상품목록을 불러오는데 실패했습니다" 에러 확인
+- `pm2 logs`로 실제 에러(`no such table`)를 확인해서, 서버 코드 문제가 아니라 DB 테이블 자체가 없다는 걸 원인으로 좁힘 → DB 담당에게 진행 상황 확인 요청
+
+### 6) 안정성 작업
+
+- `pm2 save` + `pm2 startup`으로 EC2 재부팅 시에도 서버가 자동으로 살아나도록 설정
+
+### 7) 재배포 자동화
+
+- `deploy.sh` 작성 — `git pull` + `npm install` + `pm2 restart`를 한 번에 실행
+- 리뷰 반영: `set -e` 추가로 중간 실패 시 즉시 중단되도록 수정 (옛 코드로 잘못 재시작되는 문제 방지)
+- 팀에서 "최종 배포는 main 브랜치만 사용"하기로 결정 → `deploy.sh`에 `git switch main` 추가, main이 develop보다 15개 커밋 뒤처져 있던 걸 먼저 확인하고 동기화 후 적용
+
+### 8) 도메인 연결과 HTTPS 적용
+
+- 가비아에서 구매한 `iksan.store` 도메인 네임서버를 Cloudflare로 전환
+- Cloudflare API로 A 레코드 등록 (`iksan.store`, `www.iksan.store` → EC2 IP)
+- DNS-01 방식(certbot + Cloudflare 플러그인)으로 SSL 인증서 발급 — 웹서버 설정 전에도 발급 가능한 방식이라 Nginx보다 먼저 진행
+- Nginx 설치, 리버스 프록시 설정(80→443 리다이렉트, 443→3000 프록시)
+- 발급·설정 도중 SSH가 여러 번 끊겨서, `nohup`으로 EC2 안에서 백그라운드 실행시켜 연결이 끊겨도 작업이 계속되도록 처리
+
+### 9) 문서화로 마무리
+
+- `README.md`에 접속·배포·`.env`·pm2·`deploy.sh`·도메인 연결까지 전체 절차를 팀원 누구나 따라할 수 있게 기록
+- `docs/Cloud/DEVLOG.md`에 날짜별 작업 내용을 기록
+- 이 인수인계 문서 작성
+
+---
+
+## 2. 전체 작업 순서 요약 (한눈에 보기)
+
+1. GitHub 레포 정리 — `.gitignore`, `.env.example` 작성
+2. AWS EC2 인스턴스 생성, 보안그룹 설정, 스왑 메모리 추가
+3. EC2 안에 MySQL 8, Node.js, pm2 설치
+4. `ecosystem.config.js` 작성 (pm2 실행 설정)
+5. EC2에 레포 clone → `.env` 생성 → `npm install` → `pm2 start`
+6. 배포 확인 중 DB 스키마 문제 발견·전달
+7. `pm2 startup`/`save`로 재부팅 자동화
+8. `deploy.sh` 작성 및 `set -e` 보완, `main` 브랜치 기준으로 전환
+9. 도메인(`iksan.store`) 연결, SSL 인증서 발급, Nginx 리버스 프록시 설정
+10. README·DEVLOG 문서화
+
+---
+
+## 3. 겪었던 문제와 해결
+
+### 문제 1 — `.env`가 이미 git에 커밋되어 있었음
+
+- **증상**: `.gitignore`가 비어있는 상태에서 `.env`가 이미 git 추적 중이었음
+- **원인**: 레포 초기 스캐폴딩 때 `.gitignore` 설정 없이 전체 폴더를 커밋해버림
+- **해결**: `.gitignore` 작성 후 `git rm --cached .env`로 추적만 해제(로컬 파일은 유지)
+- **배운 점**: 레포를 처음 만들 때 `.gitignore`부터 세팅하지 않으면, 나중에 되돌리는 추가 작업이 필요해짐
+
+### 문제 2 — SSH 연결이 반복적으로 끊김
+
+- **증상**: Node 설치, certbot 실행 등 도중 `client_loop: send disconnect: Connection reset by peer` 반복 발생
+- **원인**: 프리티어 인스턴스 메모리 부족(911MB 중 여유 79MB, 스왑 없음)
+- **해결**: 스왑 메모리 1GB 추가. 그래도 끊기는 작업은 `nohup`으로 EC2 안에서 백그라운드 실행시켜, 연결이 끊겨도 작업 자체는 계속되게 처리
+- **배운 점**: 프리티어에서는 연결 끊김을 전제로 작업 방식을 짜야 함 — 중요한 장시간 작업은 처음부터 `nohup`으로 돌리는 게 안전
+
+### 문제 3 — 배포 후 "상품목록을 불러오는데 실패했습니다"
+
+- **증상**: pm2로 서버는 정상 기동됐는데, 브라우저에서 상품 목록이 안 뜸
+- **원인**: `pm2 logs`로 확인해보니 `no such table` — `db/schema.sql`이 빈 파일이라 DB에 테이블 자체가 없었음
+- **해결**: DB 담당에게 진행 상황 확인 요청. 서버 코드가 완성돼도 DB 스키마가 없으면 동작 안 함을 확인
+- **배운 점**: "배포됐다"와 "기능이 동작한다"는 다른 문제. `pm2 status`만으로 안심하지 말고 실제 API 호출 결과(`pm2 logs`)까지 확인해야 함
+
+### 문제 4 — `main`과 `develop`이 어긋나 있었음
+
+- **증상**: 팀 결정으로 "최종 배포는 main만" 사용하기로 했는데, `deploy.sh`를 바로 `main` 기준으로 바꾸려 하니 문제 발견
+- **원인**: `main`이 `develop`보다 15개 커밋 뒤처져 있어서(로그인·회원가입 FE 등 최신 기능 다수 누락), 그 상태로 바로 전환하면 배포 사이트가 오히려 기능이 빠진 옛날 버전으로 후퇴할 뻔함
+- **해결**: `develop → main` 동기화 PR을 먼저 merge해서 main을 최신화한 뒤 `deploy.sh` 변경사항 적용
+- **배운 점**: 브랜치 전략이 바뀌면 "파일 수정"과 "실제 적용"을 분리해서 생각해야 함 — 전제 조건(브랜치 동기화)을 안 챙기면 오히려 배포가 후퇴할 수 있음
+
+### 문제 5 — 도메인 네임서버 전환 직후 일부 네트워크에서 접속 불가
+
+- **증상**: 본인 컴퓨터에서는 `https://iksan.store` 접속되는데, 같은 네트워크의 다른 사람은 `DNS_PROBE_FINISHED_NXDOMAIN` 에러
+- **원인**: 네임서버를 가비아 → Cloudflare로 바꾼 직후라, 접속하는 네트워크(특히 학교망처럼 자체 DNS 서버를 쓰는 곳)가 아직 옛 정보를 캐싱하고 있었음. 개인 핫스팟(통신사 DNS)에서는 이미 정상 반영되어 접속됨
+- **해결**: 서버 설정 문제가 아니라 DNS 전파 지연임을 확인 — 시간이 지나면 자동 해결되며, 급하면 DNS 서버를 수동으로 `1.1.1.1`/`8.8.8.8`로 바꿔서 우회 확인 가능
+- **배운 점**: 도메인·DNS 관련 문제는 "내 컴퓨터에서 되니까 끝"이 아니라, 네트워크마다 전파 속도가 다르다는 걸 감안하고 판단해야 함. 성급하게 서버 설정을 다시 건드리지 않은 게 다행이었음
+
+### 문제 6 — 3306 포트를 `0.0.0.0/0`으로 연 것이 위험해 보였음
+
+- **증상**: 처음엔 MySQL 포트를 전 세계에 열어둔 게 보안 문제라고 판단해 닫으려 함
+- **원인**: 사실은 팀 설계상 의도된 것 — DB 담당이 본인 로컬 컴퓨터에서 EC2의 MySQL로 직접 원격 접속해 스키마를 적용해야 하는 구조였음
+- **해결**: 팀 가이드 문서를 재확인하고 오해를 정정
+- **배운 점**: 보안 원칙이 항상 정답은 아니고, 팀의 실제 협업 구조를 먼저 파악한 뒤 판단해야 함
+
+---
+
+## 4. 앞으로 할 사람이 알아두면 좋은 것
+
+- **EC2 재부팅/중지 시**: `pm2 startup` + `pm2 save`를 미리 해두면 재부팅돼도 서버가 자동으로 살아남음
+- **퍼블릭 IP는 "중지 후 시작" 시 바뀔 수 있음**(재부팅은 유지) — Elastic IP로 고정해두는 걸 권장
+- **`git pull`만으로는 DB에 반영 안 됨** — `db/schema.sql`, `db/seed.sql`은 직접 `mysql -h <IP> ... < 파일`로 실행해야 함
+- **SQL 실행은 EC2 접속 없이도 가능** — 3306이 열려있어서 로컬에서 `-h <EC2 IP>`로 원격 실행 가능
+- **DNS-01 방식 SSL 발급은 웹서버 없이도 가능** — Nginx 설정보다 인증서 발급을 먼저 해도 됨
+- **인증서는 자동 갱신되지만 Nginx는 자동으로 재로드 안 됨** — 갱신 후 `reload` 필요, `--deploy-hook` 자동화 추천
+- **메모리 부족 인스턴스에서는 장시간 작업을 `nohup`으로 돌리는 습관**을 들이면 SSH 끊김에 영향을 덜 받음
+- **커밋 컨벤션**: `종류: 제목`(`chore:`, `docs:`, `fix:` 등) — 안 지키면 나중에 다시 고쳐야 함(경험담)
+
+---
+
+## 5. 느낀 점
+
+- 배포는 "설정 한 번 하고 끝"이 아니라, 다른 역할(BE·DB)의 진행 상황과 팀의 의사결정(브랜치 전략 변경 등)에 따라 계속 재확인하고 조정해야 하는 작업이라는 걸 체감함
+- 에러 메시지(`no such table`, `Connection reset by peer`, `DNS_PROBE_FINISHED_NXDOMAIN` 등)를 정확히 읽고 원인을 좁혀가는 게 결국 가장 빠른 해결법이었음 — 막연히 재설치·재설정부터 하지 않아서 시간을 아낌
+- "파일을 수정하는 것"과 "실제로 적용하는 것"을 분리해서 생각하는 습관이 중요했음 — `main` 브랜치 전환 때 이걸 안 챙겼으면 배포가 후퇴할 뻔함
+- 인프라 이슈(메모리 부족, DNS 전파 지연)는 코드 문제가 아니어서 처음엔 당황스러웠지만, 원인을 인프라 쪽으로 좁혀서 접근하니 오히려 명확하게 해결할 수 있었음
+- 팀 문서·팀 결정을 먼저 확인하고 판단하는 습관이 중요함 — 보안그룹 포트 건을 지레짐작으로 처리했으면 팀 워크플로우 자체를 깨뜨릴 뻔함
+
+---
+
+# GPG 키 등록 → 공식 저장소 추가 → 설치
+## 1. Docker 설치 (EC2)
+```bash
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo "deb [...] https://download.docker.com/linux/ubuntu ..." | sudo tee /etc/apt/sources.list.d/docker.list
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+```
+
+## 2. Dockerfile 작성
+```bash
+FROM node:24
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --omit=dev
+COPY . .
+EXPOSE 3000
+CMD ["node", "app.js"]
+```
+package.json 먼저 복사 → npm install 레이어 캐싱, 코드만 바뀌면 재빌드 빨라짐
+
+## 3. Nginx 설정 레포화
+EC2의 /etc/nginx/sites-available/iksan.store → nginx/iksan.store.conf로 git 편입
+```bash
+- proxy_pass http://localhost:3000/;
++ proxy_pass http://app:3000/;
+```
+## 4. docker-compose.yml 작성
+```bash
+services:
+  app:
+    build: .
+    env_file: [.env]
+    restart: unless-stopped
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  nginx:
+    image: nginx:latest
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./nginx/iksan.store.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on: [app]
+```
+.env의 DB_HOST를 host.docker.internal로 변경
+
+## 5. 단계별 검증
+### app만 먼저 (포트 미노출, 컨테이너 내부에서 curl로 확인)
+```bash
+docker compose up -d --build app
+```
+
+### nginx는 임시 포트로 (라이브 사이트 안 건드림)
+```bash
+docker run -d -p 8080:80 -p 8443:443 ... nginx:latest
+```
+둘 다 정상 확인 후 실전환 진행
+
+## 6. 실제 전환
+```bash
+sudo systemctl stop nginx && sudo systemctl disable nginx
+docker compose up -d --build
+pm2 stop wku-2026-2-kakao-shop && pm2 save
+```
+
+## 7. 인증서 갱신 훅 조정
+/etc/letsencrypt/renewal/iksan.store.conf에 추가:
+```bash
+renew_hook = docker exec wku-2026-2-kakao-shop-nginx-1 nginx -s reload
+```
+## 8. CI/CD 적용
+### deploy.sh
+```bash
+- docker compose up -d --build
++ docker compose pull
++ docker compose up -d
+```
+### docker-compose.yml
+```bash
+- build: .
++ image: ghcr.io/adapterz/wku-2026-2-kakao-shop:latest
+```
+.github/workflows/deploy.yml 작성 → main push 시 빌드+ghcr.io 업로드+EC2 SSH 자동배포
+
+## 겪은 문제 & 해결
+
+| 문제 | 해결 |
+| --- | --- |
+| workflow 파일 push 거부 | 토큰에 workflow 권한 추가 |
+| docker pull unauthorized | sudo usermod -aG docker ubuntu (root/ubuntu 자격증명 불일치 해결) |
+| 자동배포 반복 실패(local changes 충돌) | deploy.sh 실행권한을 git에 커밋 |
+
+## 최종 구조
+main push → GitHub Actions(빌드+ghcr.io 업로드) → EC2 SSH 자동 접속 → deploy.sh(pull+재시작)
+
+## 결과
+수동 SSH 배포 → **main 머지만으로 자동 배포** 완성
