@@ -5,7 +5,7 @@
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)
   - [BE-Aon](BE-Aon)
-  - [BE-Ethan](BE-Ethan) (작성 예정 — 문서화 작업 시 이 페이지에 기록)
+  - [BE-Ethan](BE-Ethan)
 - [Cloud](Cloud) (배포 상세 작업 기록은 [Cloud-Bio](Cloud-Bio) 참고)
 
 > FE 문서는 이 위키에 없습니다. FE 저장소 위키를 참고하세요.
