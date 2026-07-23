@@ -320,3 +320,8 @@
 1. **`keyword` 검색 범위** → 상품명(`name`) + 브랜드명(`brand`) 모두 포함. 쿼리: `WHERE name LIKE '%keyword%' OR brand LIKE '%keyword%'`
 2. **기존 18개 상품 카테고리 매핑 시드 데이터 작성 주체** → BE(마이그레이션 스크립트) / FE(카테고리 리스트업) 역할 분담 (8-2 반영)
 3. **`brand`/`category` 개념 분리** → `brand`는 검색(`keyword`), `category`는 필터(`categoryId`)로 역할 분리, 두 필드 독립 유지
+
+### 2번에 대한 작업 프로세스
+1. FE가 18개 상품 카테고리 리스트업
+2. BE가 그 리스트업 받아서 마이그레이션 스크립트 작성 및 실행 (categories 테이블 생성 + products.category_id 추가 + UPDATE)
+3. BE가 3-1, 4-1 등 실제 API 로직 구현 (이때 category_id 컬럼이 이미 존재해야 쿼리 작성 가능)
