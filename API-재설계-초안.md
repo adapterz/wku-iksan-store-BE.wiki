@@ -320,4 +320,3 @@
 1. **`keyword` 검색 범위** → 상품명(`name`) + 브랜드명(`brand`) 모두 포함. 쿼리: `WHERE name LIKE '%keyword%' OR brand LIKE '%keyword%'`
 2. **기존 18개 상품 카테고리 매핑 시드 데이터 작성 주체** → BE(마이그레이션 스크립트) / FE(카테고리 리스트업) 역할 분담 (8-2 반영)
 3. **`brand`/`category` 개념 분리** → `brand`는 검색(`keyword`), `category`는 필터(`categoryId`)로 역할 분리, 두 필드 독립 유지
-4. **페이지네이션 재검토 조건** → 수치 기준 대신 실제 응답 속도·트래픽에서 성능 이슈 체감 시 재검토 (0장 반영)
