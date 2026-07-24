@@ -4,6 +4,7 @@
 > **기존 API + 신규 API를 처음부터 끝까지 하나로 재정리한 전체 재설계 초안**입니다.
 > "변경 없음"은 기존 API 설계와 동일, "확장"/"신규"만 실제 변경 사항입니다.
 > 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
+> 2026-07-24: [회원가입 검증 및 보안 규칙 강화](회원가입-검증-및-보안-규칙-강화) 반영 (회원가입 비밀번호 검증 / 로그인 호환성 / 오류 코드)
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
@@ -16,20 +17,36 @@
 
 ---
 
-## 1. 인증 — 변경 없음
+## 1. 인증 — 검증 정책 반영
 
 ### 1-1. 회원가입
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/signup` | `email: String, password: String, nickname: String` | 필수: email, password, nickname |
+| POST | `/api/auth/signup` | `email: String, password: String, nickname: String` | 필수: email, password, nickname. 비밀번호는 8~15자, 공백·탭·줄바꿈 사용 불가, 흔하거나 추측하기 쉬운 값 사용 불가 |
+
+> 이메일은 문자열 타입을 확인한 뒤 앞뒤 공백을 제거하고 소문자로 통일합니다. 중간 공백과 잘못된 형식은 허용하지 않으며 최대 255자까지 입력할 수 있습니다.
+> 회원가입 비밀번호는 입력값을 임의로 변경하지 않습니다. 검증을 통과한 원본 비밀번호만 bcrypt로 해시하여 저장합니다.
+> 닉네임은 2~8자의 한글·영문·숫자만 허용하며 공백과 특수문자는 사용할 수 없습니다. 입력한 원본 표기는 유지하되 영문 대소문자를 구분하지 않고 중복 처리합니다.
 
 | Response status | data |
 | --- | --- |
 | 201 | `{ "status":201, "code":"SIGNUP_SUCCESS", "message":null, "data":{ "userId":1, "email":"test@test.kr", "nickname":"테스트777", "createdAt":"2026-07-03T09:59:50.000Z" } }` |
 | 400 | `{ "status":400, "code":"REQUIRED_EMAIL", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_EMAIL_TYPE", "message":null, "data":null }` (문자열이 아닌 값) |
+| 400 | `{ "status":400, "code":"INVALID_EMAIL_FORMAT", "message":null, "data":null }` (이메일 형식 또는 중간 공백 오류) |
+| 400 | `{ "status":400, "code":"EMAIL_TOO_LONG", "message":null, "data":null }` (255자 초과) |
 | 400 | `{ "status":400, "code":"REQUIRED_PASSWORD", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_PASSWORD_TYPE", "message":null, "data":null }` (문자열이 아닌 값) |
+| 400 | `{ "status":400, "code":"INVALID_PASSWORD_FORMAT", "message":null, "data":null }` (공백·탭·줄바꿈 포함) |
+| 400 | `{ "status":400, "code":"PASSWORD_TOO_SHORT", "message":null, "data":null }` (8자 미만) |
+| 400 | `{ "status":400, "code":"PASSWORD_TOO_LONG", "message":null, "data":null }` (15자 초과) |
+| 400 | `{ "status":400, "code":"COMMON_PASSWORD", "message":null, "data":null }` (흔하거나 추측하기 쉬운 비밀번호) |
 | 400 | `{ "status":400, "code":"REQUIRED_NICKNAME", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_NICKNAME_TYPE", "message":null, "data":null }` (문자열이 아닌 값) |
+| 400 | `{ "status":400, "code":"INVALID_NICKNAME_FORMAT", "message":null, "data":null }` (공백·특수문자 등 허용되지 않은 문자 포함) |
+| 400 | `{ "status":400, "code":"NICKNAME_TOO_SHORT", "message":null, "data":null }` (2자 미만) |
+| 400 | `{ "status":400, "code":"NICKNAME_TOO_LONG", "message":null, "data":null }` (8자 초과) |
 | 409 | `{ "status":409, "code":"EMAIL_ALREADY_EXISTS", "message":null, "data":null }` |
 | 409 | `{ "status":409, "code":"NICKNAME_ALREADY_EXISTS", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
@@ -38,13 +55,19 @@
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/login` | `email: String, password: String` | 필수: email, password |
+| POST | `/api/auth/login` | `email: String, password: String` | 필수: email, password. 이메일은 회원가입과 동일하게 정규화·검증하고, 비밀번호는 기존 사용자 호환을 위해 입력 원문을 그대로 비교 |
+
+> 로그인 이메일은 앞뒤 공백 제거와 소문자 통일 후 형식·길이를 검사합니다. 비밀번호는 필수값과 문자열 타입만 확인한 뒤 원문을 `bcrypt.compare()`에 전달합니다. 이메일 미존재와 비밀번호 불일치는 모두 `INVALID_EMAIL_OR_PASSWORD`로 통일합니다.
 
 | Response status | data |
 | --- | --- |
 | 200 | `{ "status":200, "code":"LOGIN_SUCCESS", "message":null, "data":{ "userId":1, "email":"test@test.kr", "nickname":"테스트777" } }` |
 | 400 | `{ "status":400, "code":"REQUIRED_EMAIL", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_EMAIL_TYPE", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_EMAIL_FORMAT", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"EMAIL_TOO_LONG", "message":null, "data":null }` |
 | 400 | `{ "status":400, "code":"REQUIRED_PASSWORD", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_PASSWORD_TYPE", "message":null, "data":null }` |
 | 401 | `{ "status":401, "code":"INVALID_EMAIL_OR_PASSWORD", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
@@ -74,17 +97,23 @@
 
 ---
 
-## 2. 유저 — 변경 없음
+## 2. 유저 — 닉네임 검색 검증 정책 반영
 
 ### 2-1. 유저 검색
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/users/search?nickname={nickname}` | - | 인증 필요, 받는 사람 검색 |
+| GET | `/api/users/search?nickname={nickname}` | - | 인증 필요, 받는 사람 검색. 닉네임은 회원가입과 동일하게 2~8자의 한글·영문·숫자만 허용하고 공백·특수문자는 거부 |
 
 | Response status | data |
 | --- | --- |
 | 200 | `{ "status":200, "code":"USER_SEARCH_SUCCESS", "message":null, "data":{ "userId":2, "nickname":"친구닉네임" } }` |
+| 400 | `{ "status":400, "code":"REQUIRED_NICKNAME", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_NICKNAME_TYPE", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_NICKNAME_FORMAT", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"NICKNAME_TOO_SHORT", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"NICKNAME_TOO_LONG", "message":null, "data":null }` |
+| 401 | `{ "status":401, "code":"UNAUTHORIZED", "message":null, "data":null }` |
 | 404 | `{ "status":404, "code":"USER_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
