@@ -111,7 +111,7 @@
 >   AND category_id = ?
 > ```
 > `%`, `_`, 이스케이프 문자는 바인딩 전 이스케이프 처리하며, `keyword`/`categoryId`의 존재 여부에 따라 조건절과 파라미터를 동적으로 구성합니다.
-> `keyword`는 trim 후 최대 길이 검사를 거칩니다. 검색 결과가 없거나, `categoryId`가 유효한 양의 정수이지만 해당 카테고리에 상품이 없는 경우에도 에러가 아닌 `200 / data: []`로 응답합니다.
+> `keyword`는 trim 후 최대 100자까지 허용합니다(초과 시 `400 INVALID_KEYWORD`). 검색 결과가 없거나, `categoryId`가 유효한 양의 정수이지만 해당 카테고리에 상품이 없는 경우에도 에러가 아닌 `200 / data: []`로 응답합니다.
 > 목록 응답에는 `isWished`를 포함하지 않습니다 (3-2 하단 "찜 여부 처리 기준" 참고).
 
 ### 3-2. 상품 상세 조회 *(확장)*
@@ -146,7 +146,7 @@
 | 200 | `{ "status":200, "code":"CATEGORY_LIST_SUCCESS", "message":null, "data":[ { "id":1, "name":"음료" }, { "id":2, "name":"베이커리" }, { "id":3, "name":"도시락" } ] }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> flat 구조(단일 depth), 상위/하위 분류 없음. 카테고리별 상품 조회는 3-1의 `categoryId` 쿼리로 처리. 정렬 기준은 10장 참고(팀 확인 필요).
+> flat 구조(단일 depth), 상위/하위 분류 없음. 카테고리별 상품 조회는 3-1의 `categoryId` 쿼리로 처리. 정렬은 `id` 오름차순(`ORDER BY id ASC`)으로 고정합니다.
 
 ---
 
@@ -296,7 +296,7 @@
 | name | VARCHAR(50) NOT NULL UNIQUE | 카테고리명 (예: 음료, 베이커리, 도시락) |
 | created_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | |
 
-표시 순서는 기본적으로 `id` 오름차순 정렬을 사용합니다(카테고리 수가 적어 별도 컬럼 없이 충분하다고 판단). 추후 필요 시 `display_order` 컬럼 추가를 검토합니다 (팀 확인 필요).
+표시 순서는 `id` 오름차순(`ORDER BY id ASC`)으로 확정합니다. 현재 카테고리 수가 적고 순서 변경 기능도 없어 별도 컬럼은 두지 않으며, 추후 노출 순서를 자유롭게 바꿔야 하는 요구가 생기면 그때 `display_order` 컬럼을 추가합니다.
 
 ### 8-2. `products` 테이블 변경
 
@@ -308,12 +308,18 @@
 1. `categories` 테이블 생성
 2. 카테고리 데이터 등록
 3. `products.category_id` 컬럼을 NULL 허용으로 추가
-4. 기존 18개 상품 카테고리 매핑 (BE: 마이그레이션 스크립트 작성 / FE: 카테고리 리스트업 후 전달)
+4. 기존 18개 상품 카테고리 매핑 (BE: 마이그레이션 스크립트 작성 / FE: 카테고리 리스트업 후 전달, `db/seed.sql`의 모든 상품에도 반영)
 5. 매핑 누락 확인
-6. 매핑 완료 후 `NOT NULL` 및 FK 제약 적용 여부 결정 (팀 확인 필요)
+6. 검증 완료 후 `products.category_id`를 `NOT NULL`로 전환하고 `categories(id)` FK 제약(`ON DELETE RESTRICT`)을 적용
 7. `wishlists` 테이블 생성
 
-카테고리 삭제 정책은 연결된 상품이 있으면 삭제를 차단(`RESTRICT`)하는 방향을 기본안으로 제안합니다(상품이 카테고리 없이 남는 것 방지). `NULL` 허용 후 `SET NULL`로 처리하는 대안도 가능합니다 (팀 확인 필요).
+**5번 매핑 누락 확인 체크리스트**
+
+- `category_id IS NULL`인 상품이 0개인지 확인: `SELECT COUNT(*) AS unmapped_count FROM products WHERE category_id IS NULL;`
+- 존재하지 않는 카테고리 ID를 참조하는 상품이 없는지 확인: `SELECT p.id, p.name, p.category_id FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.category_id IS NULL OR c.id IS NULL;`
+- 두 쿼리 결과가 모두 없고 `seed.sql`에도 매핑이 반영되어 있으면 6번(`NOT NULL` 전환)으로 진행합니다.
+
+카테고리 삭제 정책은 `ON DELETE RESTRICT`로 확정합니다(연결된 상품이 있으면 카테고리 삭제 차단, 카테고리 없는 상품이 생기는 것을 방지). 다만 현재 M3 범위에는 카테고리 생성·삭제 API 자체가 없고 `GET /api/categories` 조회만 존재하므로, 이 제약은 우선 DB 레벨 보호 장치이며 실제로 걸리는 시점은 향후 카테고리 관리 API가 추가된 이후입니다. 그때를 대비해 FK 위반이 500이 아닌 `409 CATEGORY_IN_USE`로 응답하도록 9장에 코드를 미리 정의해둡니다.
 
 ### 8-3. `wishlists` 테이블 (신규)
 
@@ -325,7 +331,9 @@
 | created_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | |
 | UNIQUE(user_id, product_id) | | 중복 찜 방지 |
 
-FK 제약은 `user_id → users(id)`, `product_id → products(id)`이며, `(user_id, product_id)` 조합에 UNIQUE 제약을 걸어 중복 찜을 막습니다. 유저/상품 삭제 시 연결된 찜 데이터를 함께 삭제할지(`ON DELETE CASCADE`) 여부는 별도 결정이 필요합니다 (팀 확인 필요).
+FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products(id) ON DELETE CASCADE`로 확정합니다. `wishlists`는 회원·상품을 연결하는 관계 데이터이므로, 회원 탈퇴나 상품 삭제가 실제로 일어나면 관련 찜 데이터도 함께 삭제되는 것이 자연스럽다는 판단입니다. `(user_id, product_id)` 조합에는 UNIQUE 제약을 걸어 중복 찜을 막습니다.
+
+다만 `orders` 테이블도 `user_id`/`product_id`를 참조하고 있고(`db/schema.sql`의 `fk_orders_user`, `fk_orders_product`), 이 FK들은 `ON DELETE` 절이 없어 기본값인 RESTRICT로 동작합니다. 즉 주문 이력이 있는 회원·상품은 `orders` FK가 먼저 삭제를 막기 때문에, `wishlists`의 CASCADE가 실제로 실행되는 경우는 "주문 이력은 없지만 찜만 한" 회원·상품을 삭제할 때로 한정됩니다. 회원 탈퇴·상품 삭제 자체의 정책(예: 소프트 삭제 여부)은 이 문서(M3 찜/검색/카테고리 API)의 범위가 아니며, 해당 기능(회원 탈퇴 API 등)을 별도로 설계할 때 그 문서에서 함께 정의합니다.
 
 ---
 
@@ -342,8 +350,10 @@ FK 제약은 `user_id → users(id)`, `product_id → products(id)`이며, `(use
 | `INVALID_CATEGORY_ID` | 에러 400 | categoryId가 양의 정수가 아님 | `GET /api/products` |
 | `INVALID_KEYWORD` | 에러 400 | keyword가 공백/빈 문자열만 존재 | `GET /api/products` |
 | `INVALID_PRODUCT_ID` | 에러 400 | productId가 양의 정수가 아님 | `GET /api/products/:id`, `POST /api/wishlists`, `DELETE /api/wishlists/:productId` |
+| `CATEGORY_IN_USE` | 에러 409 | 연결된 상품이 있어 카테고리를 삭제할 수 없음 | (예약) 향후 카테고리 삭제 API 도입 시 |
 
 > `REQUIRED_PRODUCT_ID`, `PRODUCT_NOT_FOUND`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
+> `CATEGORY_IN_USE`는 현재 M3 범위에 카테고리 삭제 API가 없어 아직 호출되는 곳이 없습니다. `categories(id)` FK를 `ON DELETE RESTRICT`로 걸어두었으므로, 나중에 삭제 API가 추가될 때 DB 레벨 FK 위반을 이 코드로 변환해서 응답하기 위해 미리 정의해둔 것입니다.
 
 ---
 
@@ -359,10 +369,11 @@ FK 제약은 `user_id → users(id)`, `product_id → products(id)`이며, `(use
 6. **`wishlists`/`categories` PK·FK 타입** → 기존 테이블과 동일하게 `BIGINT`로 통일 (이슈 #7 반영)
 7. **검색 SQL 처리 방식** → 파라미터 바인딩 + `%`/`_` 이스케이프, 상품명·브랜드 조건은 괄호로 묶고 categoryId와 AND 결합 (이슈 #7 반영)
 8. **입력 검증** → `keyword`/`categoryId`/`productId` 형식 검증 추가, 검색 결과 없음·존재하지 않는 categoryId 필터는 `200/data:[]`로 통일 (이슈 #7 반영)
+9. **카테고리 표시 순서** → `id` 오름차순(`ORDER BY id ASC`) 확정, `display_order` 컬럼은 지금 도입하지 않음 (이슈 #7 팔로우업 반영, 4-1/8-1)
+10. **카테고리 삭제 정책** → `ON DELETE RESTRICT` 확정, FK 위반은 `409 CATEGORY_IN_USE`로 응답(카테고리 삭제 API 자체는 아직 없어 예약 코드) (이슈 #7 팔로우업 반영, 8-2/9)
+11. **`wishlists` 삭제 정책** → `user_id`/`product_id` FK 모두 `ON DELETE CASCADE` 확정. `orders` FK가 기본 RESTRICT라 주문 이력이 있으면 그쪽이 먼저 삭제를 막으므로, CASCADE는 주문 이력 없이 찜만 한 경우에만 실제로 동작 (이슈 #7 팔로우업 반영, 8-3)
+12. **`products.category_id` NOT NULL 전환 시점** → 18개 상품 + `seed.sql` 전체 매핑 후 미매핑/불일치 쿼리로 검증하고 나서 전환 (이슈 #7 팔로우업 반영, 8-2)
 
 ### 10-2. 팀 확인 필요 (미정)
 
-1. 카테고리 표시 순서 — `id` 오름차순(기본안) vs `display_order` 컬럼 추가
-2. 카테고리 삭제 정책 — 연결 상품 있으면 삭제 차단 `RESTRICT`(기본안) vs `SET NULL`
-3. `wishlists`의 `ON DELETE CASCADE` 적용 여부 (유저/상품 삭제 시 찜 데이터 동반 삭제 여부)
-4. `products.category_id`를 `NOT NULL`로 전환할 시점 (18개 상품 매핑 완료 확인 후 별도 결정)
+현재 없음 — 이전에 미정이었던 4개 항목은 이슈 #7 팔로우업 코멘트로 모두 확정되어 위 10-1로 이동했습니다.
