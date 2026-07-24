@@ -296,9 +296,73 @@
 | name | VARCHAR(50) NOT NULL UNIQUE | 카테고리명 (예: 음료, 베이커리, 도시락) |
 | created_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | |
 
-```sql
-CREATE TABLE categories (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name        VARCHAR(50) NOT NULL UNIQUE,
-    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+표시 순서는 기본적으로 `id` 오름차순 정렬을 사용합니다(카테고리 수가 적어 별도 컬럼 없이 충분하다고 판단). 추후 필요 시 `display_order` 컬럼 추가를 검토합니다 (팀 확인 필요).
+
+### 8-2. `products` 테이블 변경
+
+- `category_id BIGINT NULL` 컬럼 추가 (마이그레이션 중 NULL 허용), FK → `categories(id)`
+- `brand` 컬럼은 그대로 유지(매장명 성격) — 이번 범위에서 Store 테이블 정규화는 하지 않음. category(상품 유형)와 brand(매장명)는 별개 축으로 취급
+
+권장 마이그레이션 순서는 다음과 같습니다.
+
+1. `categories` 테이블 생성
+2. 카테고리 데이터 등록
+3. `products.category_id` 컬럼을 NULL 허용으로 추가
+4. 기존 18개 상품 카테고리 매핑 (BE: 마이그레이션 스크립트 작성 / FE: 카테고리 리스트업 후 전달)
+5. 매핑 누락 확인
+6. 매핑 완료 후 `NOT NULL` 및 FK 제약 적용 여부 결정 (팀 확인 필요)
+7. `wishlists` 테이블 생성
+
+카테고리 삭제 정책은 연결된 상품이 있으면 삭제를 차단(`RESTRICT`)하는 방향을 기본안으로 제안합니다(상품이 카테고리 없이 남는 것 방지). `NULL` 허용 후 `SET NULL`로 처리하는 대안도 가능합니다 (팀 확인 필요).
+
+### 8-3. `wishlists` 테이블 (신규)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| id | BIGINT AUTO_INCREMENT PK | |
+| user_id | BIGINT NOT NULL FK → users(id) | |
+| product_id | BIGINT NOT NULL FK → products(id) | |
+| created_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | |
+| UNIQUE(user_id, product_id) | | 중복 찜 방지 |
+
+FK 제약은 `user_id → users(id)`, `product_id → products(id)`이며, `(user_id, product_id)` 조합에 UNIQUE 제약을 걸어 중복 찜을 막습니다. 유저/상품 삭제 시 연결된 찜 데이터를 함께 삭제할지(`ON DELETE CASCADE`) 여부는 별도 결정이 필요합니다 (팀 확인 필요).
+
+---
+
+## 9. 신규 코드 목록 (M3)
+
+| 코드 | 구분 | 설명 | 사용 API |
+| --- | --- | --- | --- |
+| `CATEGORY_LIST_SUCCESS` | 성공 200 | 카테고리 목록 조회 성공 | `GET /api/categories` |
+| `WISHLIST_CREATE_SUCCESS` | 성공 201 | 찜 등록 성공 | `POST /api/wishlists` |
+| `WISHLIST_REMOVE_SUCCESS` | 성공 200 | 찜 해제 성공 | `DELETE /api/wishlists/:productId` |
+| `WISHLIST_LIST_SUCCESS` | 성공 200 | 찜 목록 조회 성공 | `GET /api/wishlists` |
+| `PRODUCT_ALREADY_WISHED` | 에러 409 | 이미 찜한 상품 (UNIQUE 제약 위반 포함) | `POST /api/wishlists` |
+| `WISHLIST_NOT_FOUND` | 에러 404 | 찜 내역 없음 | `DELETE /api/wishlists/:productId` |
+| `INVALID_CATEGORY_ID` | 에러 400 | categoryId가 양의 정수가 아님 | `GET /api/products` |
+| `INVALID_KEYWORD` | 에러 400 | keyword가 공백/빈 문자열만 존재 | `GET /api/products` |
+| `INVALID_PRODUCT_ID` | 에러 400 | productId가 양의 정수가 아님 | `GET /api/products/:id`, `POST /api/wishlists`, `DELETE /api/wishlists/:productId` |
+
+> `REQUIRED_PRODUCT_ID`, `PRODUCT_NOT_FOUND`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
+
+---
+
+## 10. 열린 논의 사항
+
+### 10-1. 결정 완료
+
+1. **`keyword` 검색 범위** → 상품명(`name`) + 브랜드명(`brand`) 모두 포함. 파라미터 바인딩으로 처리, 문자열 직접 결합 금지
+2. **기존 18개 상품 카테고리 매핑 시드 데이터 작성 주체** → BE(마이그레이션 스크립트) / FE(카테고리 리스트업) 역할 분담 (8-2 반영)
+3. **`brand`/`category` 개념 분리** → `brand`는 검색(`keyword`), `category`는 필터(`categoryId`)로 역할 분리, 두 필드 독립 유지
+4. **페이지네이션 재검토 조건** → 수치 기준 대신 실제 응답 속도·트래픽에서 성능 이슈 체감 시 재검토 (0장 반영)
+5. **`isWished` 처리 기준** → 상품 목록/상세 응답에서 제외, `GET /api/wishlists`로 별도 조회 후 FE에서 상품 ID 기준 조합 (이슈 #7 반영)
+6. **`wishlists`/`categories` PK·FK 타입** → 기존 테이블과 동일하게 `BIGINT`로 통일 (이슈 #7 반영)
+7. **검색 SQL 처리 방식** → 파라미터 바인딩 + `%`/`_` 이스케이프, 상품명·브랜드 조건은 괄호로 묶고 categoryId와 AND 결합 (이슈 #7 반영)
+8. **입력 검증** → `keyword`/`categoryId`/`productId` 형식 검증 추가, 검색 결과 없음·존재하지 않는 categoryId 필터는 `200/data:[]`로 통일 (이슈 #7 반영)
+
+### 10-2. 팀 확인 필요 (미정)
+
+1. 카테고리 표시 순서 — `id` 오름차순(기본안) vs `display_order` 컬럼 추가
+2. 카테고리 삭제 정책 — 연결 상품 있으면 삭제 차단 `RESTRICT`(기본안) vs `SET NULL`
+3. `wishlists`의 `ON DELETE CASCADE` 적용 여부 (유저/상품 삭제 시 찜 데이터 동반 삭제 여부)
+4. `products.category_id`를 `NOT NULL`로 전환할 시점 (18개 상품 매핑 완료 확인 후 별도 결정)
