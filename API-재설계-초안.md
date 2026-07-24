@@ -3,14 +3,16 @@
 > 본 문서는 기존 [API 설계](API-설계) 페이지를 수정하지 않고, M3(찜/검색/카테고리) 신규 기능을 반영해
 > **기존 API + 신규 API를 처음부터 끝까지 하나로 재정리한 전체 재설계 초안**입니다.
 > "변경 없음"은 기존 API 설계와 동일, "확장"/"신규"만 실제 변경 사항입니다.
+> 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
 - 응답 포맷: `{ status, code, message, data }` (전 구간 동일)
 - 인증: `express-session` 쿠키 + `requireLogin` 미들웨어 (미인증 시 401 UNAUTHORIZED)
 - 필드 매핑: DB snake_case → 응답 camelCase
-- 에러코드 네이밍: `REQUIRED_*`, `*_NOT_FOUND`, `*_ALREADY_*`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
+- 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `*_NOT_FOUND`, `*_ALREADY_*`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
 - 페이지네이션: **도입하지 않음**. 추후 실제 응답 속도·트래픽에서 성능 이슈가 체감될 때 재검토
+- 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 
 ---
 
@@ -88,35 +90,46 @@
 
 ---
 
-## 3. 상품 — 확장 (검색 · 카테고리 필터 · 찜 여부 반영)
+## 3. 상품 — 확장 (검색 · 카테고리 필터)
 
 ### 3-1. 상품 목록 조회 / 검색 / 카테고리 필터 *(확장)*
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/products?keyword={keyword}&categoryId={categoryId}` | - | 인증 불필요. `keyword`(선택): 상품명(name)+브랜드명(brand) LIKE 검색. `categoryId`(선택): 카테고리 정확 일치 필터. 두 파라미터 동시 사용 시 AND 조건 |
+| GET | `/api/products?keyword={keyword}&categoryId={categoryId}` | - | 인증 불필요. `keyword`(선택): 상품명(name)+브랜드명(brand) LIKE 검색, 미전달 시 전체 조회. `categoryId`(선택): 카테고리 정확 일치 필터(양의 정수). 두 파라미터 동시 사용 시 AND 조건 |
 
 | Response status | data |
 | --- | --- |
 | 200 | `{ "status":200, "code":"PRODUCT_LIST_SUCCESS", "message":null, "data":[ { "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "categoryId":1, "categoryName":"음료" } ] }` |
-| 400 | `{ "status":400, "code":"INVALID_CATEGORY_ID", "message":null, "data":null }` (categoryId가 숫자가 아닌 경우) |
+| 400 | `{ "status":400, "code":"INVALID_KEYWORD", "message":null, "data":null }` (keyword가 공백/빈 문자열만 존재) |
+| 400 | `{ "status":400, "code":"INVALID_CATEGORY_ID", "message":null, "data":null }` (categoryId가 양의 정수가 아닌 경우) |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> `keyword` 쿼리: `WHERE name LIKE '%keyword%' OR brand LIKE '%keyword%'`
+> **파라미터 바인딩**: 사용자 입력을 SQL 문자열에 직접 결합하지 않고 `?` 바인딩으로 처리합니다.
+> ```sql
+> WHERE (name LIKE ? ESCAPE '!' OR brand LIKE ? ESCAPE '!')
+>   AND category_id = ?
+> ```
+> `%`, `_`, 이스케이프 문자는 바인딩 전 이스케이프 처리하며, `keyword`/`categoryId`의 존재 여부에 따라 조건절과 파라미터를 동적으로 구성합니다.
+> `keyword`는 trim 후 최대 길이 검사를 거칩니다. 검색 결과가 없거나, `categoryId`가 유효한 양의 정수이지만 해당 카테고리에 상품이 없는 경우에도 에러가 아닌 `200 / data: []`로 응답합니다.
+> 목록 응답에는 `isWished`를 포함하지 않습니다 (3-2 하단 "찜 여부 처리 기준" 참고).
 
 ### 3-2. 상품 상세 조회 *(확장)*
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/products/:id` | - | params: productId. 로그인 상태면 응답에 `isWished` 포함 |
+| GET | `/api/products/:id` | - | params: productId(양의 정수) |
 
 | Response status | data |
 | --- | --- |
-| 200 | `{ "status":200, "code":"PRODUCT_DETAIL_SUCCESS", "message":null, "data":{ "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "description":"...", "usageInfo":"발급일로부터 30일 이내 사용 가능", "categoryId":1, "categoryName":"음료", "isWished":true } }` |
+| 200 | `{ "status":200, "code":"PRODUCT_DETAIL_SUCCESS", "message":null, "data":{ "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "description":"...", "usageInfo":"발급일로부터 30일 이내 사용 가능", "categoryId":1, "categoryName":"음료" } }` |
+| 400 | `{ "status":400, "code":"INVALID_PRODUCT_ID", "message":null, "data":null }` (productId가 양의 정수가 아닌 경우) |
 | 404 | `{ "status":404, "code":"PRODUCT_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> 비로그인 요청 시 `isWished` 필드는 응답에서 생략됩니다.
+> **찜 여부(`isWished`) 처리 기준**: `isWished`는 상품 자체의 정보가 아니라 로그인 사용자마다 달라지는 상태이므로, 상품 목록(3-1)·상세(3-2) 응답 **어디에도 포함하지 않습니다**.
+> FE는 상품 정보와 `GET /api/wishlists`(5-3)로 조회한 찜 목록을 상품 ID 기준으로 조합해서 화면에 표시합니다.
+> 상품 목록은 [FE PR #5](https://github.com/adapterz/wku-iksan-store-FE/pull/5)에서 `sessionStorage`에 5분간 캐시되므로, 사용자별 상태를 목록/상세 응답에 직접 포함하면 로그인 전환이나 찜 등록·해제 이후에도 캐시에 옛 찜 상태가 남는 문제가 발생합니다. 찜 등록·해제 시에는 해당 상품 아이콘만 즉시 갱신하고, 상품 목록 캐시 자체는 그대로 유지합니다.
 
 ---
 
@@ -133,7 +146,7 @@
 | 200 | `{ "status":200, "code":"CATEGORY_LIST_SUCCESS", "message":null, "data":[ { "id":1, "name":"음료" }, { "id":2, "name":"베이커리" }, { "id":3, "name":"도시락" } ] }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> flat 구조(단일 depth), 상위/하위 분류 없음. 카테고리별 상품 조회는 3-1의 `categoryId` 쿼리로 처리.
+> flat 구조(단일 depth), 상위/하위 분류 없음. 카테고리별 상품 조회는 3-1의 `categoryId` 쿼리로 처리. 정렬 기준은 10장 참고(팀 확인 필요).
 
 ---
 
@@ -143,26 +156,30 @@
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| POST | `/api/wishlists` | `productId: Number` | 인증 필요, 필수: productId |
+| POST | `/api/wishlists` | `productId: Number` | 인증 필요, 필수: productId(양의 정수) |
 
 | Response status | data |
 | --- | --- |
 | 201 | `{ "status":201, "code":"WISHLIST_CREATE_SUCCESS", "message":null, "data":{ "wishlistId":10, "productId":1, "createdAt":"2026-07-23T10:00:00Z" } }` |
 | 400 | `{ "status":400, "code":"REQUIRED_PRODUCT_ID", "message":null, "data":null }` |
+| 400 | `{ "status":400, "code":"INVALID_PRODUCT_ID", "message":null, "data":null }` (productId가 양의 정수가 아닌 경우) |
 | 401 | `{ "status":401, "code":"UNAUTHORIZED", "message":null, "data":null }` |
 | 404 | `{ "status":404, "code":"PRODUCT_NOT_FOUND", "message":null, "data":null }` |
 | 409 | `{ "status":409, "code":"PRODUCT_ALREADY_WISHED", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
+> 동시 요청으로 `wishlists (user_id, product_id)` UNIQUE 제약이 위반되는 경우에도 500이 아닌 `409 PRODUCT_ALREADY_WISHED`로 변환해서 응답합니다.
+
 ### 5-2. 찜 해제
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| DELETE | `/api/wishlists/:productId` | - | 인증 필요, params: productId, 본인 찜만 해제 가능 |
+| DELETE | `/api/wishlists/:productId` | - | 인증 필요, params: productId(양의 정수), 본인 찜만 해제 가능 |
 
 | Response status | data |
 | --- | --- |
 | 200 | `{ "status":200, "code":"WISHLIST_REMOVE_SUCCESS", "message":null, "data":{ "productId":1 } }` |
+| 400 | `{ "status":400, "code":"INVALID_PRODUCT_ID", "message":null, "data":null }` |
 | 401 | `{ "status":401, "code":"UNAUTHORIZED", "message":null, "data":null }` |
 | 404 | `{ "status":404, "code":"WISHLIST_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
@@ -275,53 +292,13 @@
 
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
-| id | INT PK AUTO_INCREMENT | |
-| name | VARCHAR UNIQUE | 카테고리명 (예: 음료, 베이커리, 도시락) |
-| created_at | DATETIME | |
+| id | BIGINT AUTO_INCREMENT PK | 기존 테이블(`users`, `products` 등)과 동일하게 BIGINT로 통일 |
+| name | VARCHAR(50) NOT NULL UNIQUE | 카테고리명 (예: 음료, 베이커리, 도시락) |
+| created_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | |
 
-### 8-2. `products` 테이블 변경
-
-- `category_id INT NULL` 컬럼 추가, FK → `categories(id)`
-- 기존 18개 시드 상품에 대한 카테고리 매핑 데이터 별도 마이그레이션 필요
-  - **BE 담당**: 마이그레이션 스크립트 작성 (`categories` 테이블 생성, `products.category_id` 컬럼 추가, 매핑 UPDATE 쿼리)
-  - **FE 담당**: 기존 18개 상품이 각각 어떤 카테고리(음료/베이커리/도시락 등)에 속하는지 리스트업하여 BE에 전달
-- `brand` 컬럼은 그대로 유지(매장명 성격) — 이번 범위에서 Store 테이블 정규화는 하지 않음. category(상품 유형)와 brand(매장명)는 별개 축으로 취급.
-
-### 8-3. `wishlists` 테이블 (신규)
-
-| 컬럼 | 타입 | 설명 |
-| --- | --- | --- |
-| id | INT PK AUTO_INCREMENT | |
-| user_id | INT FK → users(id) | |
-| product_id | INT FK → products(id) | |
-| created_at | DATETIME | |
-| UNIQUE(user_id, product_id) | | 중복 찜 방지 |
-
----
-
-## 9. 신규 코드 목록 (M3)
-
-| 코드 | 구분 | 설명 | 사용 API |
-| --- | --- | --- | --- |
-| `CATEGORY_LIST_SUCCESS` | 성공 200 | 카테고리 목록 조회 성공 | `GET /api/categories` |
-| `WISHLIST_CREATE_SUCCESS` | 성공 201 | 찜 등록 성공 | `POST /api/wishlists` |
-| `WISHLIST_REMOVE_SUCCESS` | 성공 200 | 찜 해제 성공 | `DELETE /api/wishlists/:productId` |
-| `WISHLIST_LIST_SUCCESS` | 성공 200 | 찜 목록 조회 성공 | `GET /api/wishlists` |
-| `PRODUCT_ALREADY_WISHED` | 에러 409 | 이미 찜한 상품 | `POST /api/wishlists` |
-| `WISHLIST_NOT_FOUND` | 에러 404 | 찜 내역 없음 | `DELETE /api/wishlists/:productId` |
-| `INVALID_CATEGORY_ID` | 에러 400 | categoryId 형식 오류 | `GET /api/products` |
-
-> `REQUIRED_PRODUCT_ID`, `PRODUCT_NOT_FOUND`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
-
----
-
-## 10. 열린 논의 사항 (결정 완료)
-
-1. **`keyword` 검색 범위** → 상품명(`name`) + 브랜드명(`brand`) 모두 포함. 쿼리: `WHERE name LIKE '%keyword%' OR brand LIKE '%keyword%'`
-2. **기존 18개 상품 카테고리 매핑 시드 데이터 작성 주체** → BE(마이그레이션 스크립트) / FE(카테고리 리스트업) 역할 분담 (8-2 반영)
-3. **`brand`/`category` 개념 분리** → `brand`는 검색(`keyword`), `category`는 필터(`categoryId`)로 역할 분리, 두 필드 독립 유지
-
-### 2번에 대한 작업 프로세스
-1. FE가 18개 상품 카테고리 리스트업
-2. BE가 그 리스트업 받아서 마이그레이션 스크립트 작성 및 실행 (categories 테이블 생성 + products.category_id 추가 + UPDATE)
-3. BE가 3-1, 4-1 등 실제 API 로직 구현 (이때 category_id 컬럼이 이미 존재해야 쿼리 작성 가능)
+```sql
+CREATE TABLE categories (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(50) NOT NULL UNIQUE,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
