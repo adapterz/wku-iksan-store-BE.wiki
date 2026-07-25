@@ -11,13 +11,13 @@
 - 응답 포맷: `{ status, code, message, data }` (전 구간 동일)
 - 인증: `express-session` 쿠키 + `requireLogin` 미들웨어 (미인증 시 401 UNAUTHORIZED)
 - 필드 매핑: DB snake_case → 응답 camelCase
-- 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `*_NOT_FOUND`, `*_ALREADY_*`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
+- 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `COMMON_PASSWORD`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
 - 페이지네이션: **도입하지 않음**. 추후 실제 응답 속도·트래픽에서 성능 이슈가 체감될 때 재검토
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 
 ---
 
-## 1. 인증 — 검증 정책 반영
+## 1. 인증 — 확장
 
 ### 1-1. 회원가입
 
@@ -97,7 +97,7 @@
 
 ---
 
-## 2. 유저 — 닉네임 검색 검증 정책 반영
+## 2. 유저 — 확장
 
 ### 2-1. 유저 검색
 
