@@ -3,10 +3,12 @@
 > 본 문서는 기존 [API 설계](API-설계) 페이지를 수정하지 않고, M3(찜/검색/카테고리) 신규 기능을 반영해
 > **기존 API + 신규 API를 처음부터 끝까지 하나로 재정리한 전체 재설계 초안**입니다.
 > "변경 없음"은 기존 API 설계와 동일, "확장"/"신규"만 실제 변경 사항입니다.
-> 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
-> 2026-07-24: [회원가입 검증 및 보안 규칙 강화](회원가입-검증-및-보안-규칙-강화) 반영 (회원가입 비밀번호 검증 / 로그인 호환성 / 오류 코드)
-> 2026-07-27: 실제 코드 기준 선물 조회 응답 필드 반영 (`brand`, `usedAt`, `isSelfGift`)
-> 2026-07-27: 친구 선물의 본인 수신자 예외 정책 반영 (`400 CANNOT_GIFT_TO_SELF`, [BE PR #11](https://github.com/adapterz/wku-iksan-store-BE/pull/11) 검토 완료)
+
+**개정 이력**
+- 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
+- 2026-07-24: [회원가입 검증 및 보안 규칙 강화](회원가입-검증-및-보안-규칙-강화) 반영 (회원가입 비밀번호 검증 / 로그인 호환성 / 오류 코드)
+- 2026-07-27: 실제 코드 기준 선물 조회 응답 필드 반영 (`brand`, `usedAt`, `isSelfGift`)
+- 2026-07-27: 친구 선물의 본인 수신자 예외 정책 반영 (`400 CANNOT_GIFT_TO_SELF`, [BE PR #11](https://github.com/adapterz/wku-iksan-store-BE/pull/11) 머지 완료)
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
@@ -16,7 +18,6 @@
 - 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `CANNOT_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `COMMON_PASSWORD`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
 - 페이지네이션: **도입하지 않음**. 추후 실제 응답 속도·트래픽에서 성능 이슈가 체감될 때 재검토
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
-
 ---
 
 ## 1. 인증 — 확장
