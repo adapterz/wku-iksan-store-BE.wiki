@@ -388,26 +388,3 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 
 > `REQUIRED_PRODUCT_ID`, `PRODUCT_NOT_FOUND`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
 > `CATEGORY_IN_USE`는 현재 M3 범위에 카테고리 삭제 API가 없어 아직 호출되는 곳이 없습니다. `categories(id)` FK를 `ON DELETE RESTRICT`로 걸어두었으므로, 나중에 삭제 API가 추가될 때 DB 레벨 FK 위반을 이 코드로 변환해서 응답하기 위해 미리 정의해둔 것입니다.
-
----
-
-## 10. 열린 논의 사항
-
-### 10-1. 결정 완료
-
-1. **`keyword` 검색 범위** → 상품명(`name`) + 브랜드명(`brand`) 모두 포함. 파라미터 바인딩으로 처리, 문자열 직접 결합 금지
-2. **기존 18개 상품 카테고리 매핑 시드 데이터 작성 주체** → BE(마이그레이션 스크립트) / FE(카테고리 리스트업) 역할 분담 (8-2 반영)
-3. **`brand`/`category` 개념 분리** → `brand`는 검색(`keyword`), `category`는 필터(`categoryId`)로 역할 분리, 두 필드 독립 유지
-4. **페이지네이션 재검토 조건** → 수치 기준 대신 실제 응답 속도·트래픽에서 성능 이슈 체감 시 재검토 (0장 반영)
-5. **`isWished` 처리 기준** → 상품 목록/상세 응답에서 제외, `GET /api/wishlists`로 별도 조회 후 FE에서 상품 ID 기준 조합 (이슈 #7 반영)
-6. **`wishlists`/`categories` PK·FK 타입** → 기존 테이블과 동일하게 `BIGINT`로 통일 (이슈 #7 반영)
-7. **검색 SQL 처리 방식** → 파라미터 바인딩 + `%`/`_` 이스케이프, 상품명·브랜드 조건은 괄호로 묶고 categoryId와 AND 결합 (이슈 #7 반영)
-8. **입력 검증** → `keyword`/`categoryId`/`productId` 형식 검증 추가, 검색 결과 없음·존재하지 않는 categoryId 필터는 `200/data:[]`로 통일 (이슈 #7 반영)
-9. **카테고리 표시 순서** → `id` 오름차순(`ORDER BY id ASC`) 확정, `display_order` 컬럼은 지금 도입하지 않음 (이슈 #7 팔로우업 반영, 4-1/8-1)
-10. **카테고리 삭제 정책** → `ON DELETE RESTRICT` 확정, FK 위반은 `409 CATEGORY_IN_USE`로 응답(카테고리 삭제 API 자체는 아직 없어 예약 코드) (이슈 #7 팔로우업 반영, 8-2/9)
-11. **`wishlists` 삭제 정책** → `user_id`/`product_id` FK 모두 `ON DELETE CASCADE` 확정. `orders` FK가 기본 RESTRICT라 주문 이력이 있으면 그쪽이 먼저 삭제를 막으므로, CASCADE는 주문 이력 없이 찜만 한 경우에만 실제로 동작 (이슈 #7 팔로우업 반영, 8-3)
-12. **`products.category_id` NOT NULL 전환 시점** → 18개 상품 + `seed.sql` 전체 매핑 후 미매핑/불일치 쿼리로 검증하고 나서 전환 (이슈 #7 팔로우업 반영, 8-2)
-
-### 10-2. 팀 확인 필요 (미정)
-
-현재 없음 — 이전에 미정이었던 4개 항목은 이슈 #7 팔로우업 코멘트로 모두 확정되어 위 10-1로 이동했습니다.
