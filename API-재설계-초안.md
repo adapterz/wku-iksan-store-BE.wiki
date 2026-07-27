@@ -6,13 +6,14 @@
 > 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
 > 2026-07-24: [회원가입 검증 및 보안 규칙 강화](회원가입-검증-및-보안-규칙-강화) 반영 (회원가입 비밀번호 검증 / 로그인 호환성 / 오류 코드)
 > 2026-07-27: 실제 코드 기준 선물 조회 응답 필드 반영 (`brand`, `usedAt`, `isSelfGift`)
+> 2026-07-27: 친구 선물의 본인 수신자 예외 정책 반영 (`400 CANNOT_GIFT_TO_SELF`, [BE PR #11](https://github.com/adapterz/wku-iksan-store-BE/pull/11) 검토 중)
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
 - 응답 포맷: `{ status, code, message, data }` (전 구간 동일)
 - 인증: `express-session` 쿠키 + `requireLogin` 미들웨어 (미인증 시 401 UNAUTHORIZED)
 - 필드 매핑: DB snake_case → 응답 camelCase
-- 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `COMMON_PASSWORD`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
+- 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `CANNOT_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `COMMON_PASSWORD`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
 - 페이지네이션: **도입하지 않음**. 추후 실제 응답 속도·트래픽에서 성능 이슈가 체감될 때 재검토
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 
@@ -228,7 +229,7 @@
 
 ---
 
-## 6. 주문 — 변경 없음
+## 6. 주문 — 확장
 
 ### 6-1. 주문 생성
 
@@ -238,6 +239,7 @@
 
 - `isSelfGift: true` → 주문자(로그인 유저) 본인이 선물함 소유자가 됨. `receiverId` 무시.
 - `isSelfGift: false` → `receiverId`로 지정된 유저가 선물함 소유자가 됨.
+- `isSelfGift: false`인데 `receiverId`가 로그인 사용자 본인의 ID와 같으면 친구 선물 요청으로 처리하지 않고 `400 CANNOT_GIFT_TO_SELF`를 반환.
 
 | Response status | data |
 | --- | --- |
@@ -245,6 +247,7 @@
 | 400 | `{ "status":400, "code":"REQUIRED_PRODUCT_ID", "message":null, "data":null }` |
 | 400 | `{ "status":400, "code":"REQUIRED_IS_SELF_GIFT", "message":null, "data":null }` |
 | 400 | `{ "status":400, "code":"REQUIRED_RECEIVER_ID", "message":null, "data":null }` (isSelfGift가 false인데 receiverId 누락 시) |
+| 400 | `{ "status":400, "code":"CANNOT_GIFT_TO_SELF", "message":null, "data":null }` (친구 선물에서 receiverId가 로그인 사용자 본인일 때) |
 | 401 | `{ "status":401, "code":"UNAUTHORIZED", "message":null, "data":null }` |
 | 404 | `{ "status":404, "code":"PRODUCT_NOT_FOUND", "message":null, "data":null }` |
 | 404 | `{ "status":404, "code":"RECEIVER_NOT_FOUND", "message":null, "data":null }` (receiverId에 해당하는 유저가 없을 시) |
