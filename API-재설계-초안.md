@@ -6,7 +6,7 @@
 > 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
 > 2026-07-24: [회원가입 검증 및 보안 규칙 강화](회원가입-검증-및-보안-규칙-강화) 반영 (회원가입 비밀번호 검증 / 로그인 호환성 / 오류 코드)
 > 2026-07-27: 실제 코드 기준 선물 조회 응답 필드 반영 (`brand`, `usedAt`, `isSelfGift`)
-> 2026-07-27: 친구 선물의 본인 수신자 예외 정책 반영 (`400 CANNOT_GIFT_TO_SELF`, [BE PR #11](https://github.com/adapterz/wku-iksan-store-BE/pull/11) 검토 중)
+> 2026-07-27: 친구 선물의 본인 수신자 예외 정책 반영 (`400 CANNOT_GIFT_TO_SELF`, [BE PR #11](https://github.com/adapterz/wku-iksan-store-BE/pull/11) 검토 완료)
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
