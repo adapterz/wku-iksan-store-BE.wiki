@@ -244,3 +244,100 @@ main push → GitHub Actions(빌드+ghcr.io 업로드) → EC2 SSH 자동 접속
 
 ## 결과
 수동 SSH 배포 → **main 머지만으로 자동 배포** 완성
+
+---
+
+# iwinv 인프라 마이그레이션 & CI/CD 구축 정리
+
+## 1. iwinv로 옮긴이유
+
+기존에는 AWS EC2 **한 대** 안에 nginx 컨테이너, app 컨테이너(FE+BE 통합), MySQL(네이티브)이 전부 같이 돌아가고 있었습니다. 이번에 **iwinv(국내 VPS 호스팅) 서버 4대**로 분리해서, 보안과 역할 분리를 강화했습니다.
+
+## 2. 서버 4대 구성
+
+```
+사용자 브라우저
+      │  https://iksan.store
+      ▼
+[Nginx 서버] 49.247.137.232 (공인 IP, 유일한 외부 진입점)
+      ├─ /api/*  → [BE 서버] 10.101.2.179:4000 (사설 IP)
+      └─ 그 외    → [FE 서버] 10.101.2.77:3000 (사설 IP)
+                          │
+                    [DB 서버] 10.101.3.6:3306 (사설 IP, BE에서만 접근 가능)
+```
+
+- **Nginx**: 유일하게 공인 IP를 가진 서버. SSL 인증서 보관, 도메인 라우팅 담당
+- **FE / BE / DB**: 전부 사설 IP만 가짐. 외부망에서 직접 접근 불가능
+
+## 3. 접속 보안
+
+### SSH 키 인증
+- 비밀번호 로그인은 4대 전부 차단(`PasswordAuthentication no`)
+- 개인 키는 4대 전체에 등록, CI/CD 전용 키는 Nginx/FE/BE 3대에 등록
+- `~/.ssh/config`에 `nginx`/`fe`/`be`/`db` 별칭 + ProxyJump 설정 → `ssh db` 한 번이면 nginx→be→db 자동 경유
+- 팀원이 특정 서버까지 SSH로 도달하려면 **경로상의 모든 서버에 그 사람 공개키가 등록**되어 있어야 함
+
+### UFW 방화벽
+- 원칙: 연결을 먼저 시작하는 쪽(경유지 서버)의 **아웃바운드**에 목적지를 열어줘야 함
+- DB는 BE 사설 IP에서 오는 연결만 인바운드 허용, 그 외 전부 차단
+
+### DNS
+- Cloudflare에서 `iksan.store`/`www.iksan.store` A레코드를 Nginx 공인 IP(`49.247.137.232`)로 연결
+- 반드시 **DNS only(회색 구름)**로 설정 — Proxied(주황 구름)로 두면 Cloudflare가 SSL을 대신 종료하려 해서 인증서 구조와 어긋남
+
+## 4. 레포 구조 및 배포 파일
+
+FE/BE는 별도 GitHub 레포(`wku-iksan-store-FE`, `wku-iksan-store-BE`)로 분리되어 있고, 배포 관련 인프라(Nginx 설정 포함)는 **BE 레포의 `infra/` 폴더**에 흡수되어 있습니다.
+
+### 레포별 배포 파일
+
+| 파일 | 역할 | 비고 |
+|---|---|---|
+| `Dockerfile` | 이미지 빌드 설계도 | BE는 `node:24`(bcrypt 네이티브 컴파일 때문), FE는 `node:24-alpine`(경량) |
+| `docker-compose.yml` | 해당 서버에서 컨테이너 실행 설정 | FE/BE 각자 자기 서비스만 정의 |
+| `deploy.sh` | 서버에서 재배포 시 실행하는 스크립트 | `git pull → docker compose pull → up -d` |
+| `infra/nginx/docker-compose.yml`, `iksan.store.conf` | Nginx 전용 배포 파일(BE 레포 안) | Nginx는 이미지 빌드 없이 공식 `nginx:latest` 사용 |
+| `.env` (git 미포함, 서버에서 직접 생성) | BE만 필요 (`DB_HOST`, `PORT` 등) | FE는 민감정보 없어서 `docker-compose.yml`에 직접 명시 |
+
+### 포트 정리
+
+| 서버 | 포트 | 비고 |
+|---|---|---|
+| FE | 3000 (배포), 8080 (로컬 개발 기본값) | 로컬에서 BE(3000)와 충돌 방지, 배포 이미지는 `Dockerfile`의 `ENV PORT=3000`으로 고정 |
+| BE | 4000 (배포), 3000 (로컬 개발 기본값) | `.env`의 `PORT`로 배포 값 지정 |
+
+## 5. CI/CD (GitHub Actions)
+
+### 흐름
+
+```
+develop → main PR merge
+      ↓ (push 이벤트 트리거)
+GitHub Actions
+      ├─ 이미지 빌드 → Docker Hub 푸시
+      └─ Nginx 경유(SSH ProxyJump)해서 FE/BE 서버에 접속 → deploy.sh 실행
+```
+
+- **레지스트리**: Docker Hub (`biohyeok` 계정) 사용
+- **Nginx 설정 배포**: BE 레포의 `infra/nginx/**` 경로가 바뀐 커밋에서만 별도 워크플로우(`deploy-nginx.yml`) 트리거 → scp로 설정 전송 → `nginx -t` 통과해야만 `nginx -s reload` 실행
+- **BE/FE는 사설 IP라 GitHub Actions 러너가 직접 SSH 불가** → `appleboy/ssh-action`의 `proxy_host`(Nginx 경유) 옵션으로 우회
+
+### GitHub Secrets (FE·BE 레포 각각 등록 필요)
+
+`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `NGINX_HOST`, `NGINX_USER`, `CICD_SSH_KEY`(5개는 FE·BE 공통 값) + `BE_HOST`/`BE_USER`(BE만) 또는 `FE_HOST`/`FE_USER`(FE만)
+
+## 6. 겪었던 문제와 해결
+
+| 문제 | 원인 | 해결 |
+|---|---|---|
+| `deploy.sh: Permission denied` | Windows에서 파일을 만들어 커밋하면 실행권한(755)이 안 붙음 | `git update-index --chmod=+x deploy.sh`로 실행권한을 git에 직접 커밋 |
+| 컨테이너 포트는 열려있는데 curl 응답이 영원히 없음 | UFW `deny (routed)` 기본값 + 도커 브리지 인터페이스 아웃바운드 미허용 | `DEFAULT_FORWARD_POLICY`를 `ACCEPT`로 변경 + `sudo ufw allow in/out on br-xxxxxxxx` |
+| SSH 접속 갑자기 끊김 (UFW 켠 직후) | 경유지 서버(Nginx)의 아웃바운드에 목적지 포트를 안 열어둠 | Nginx에 FE/BE로 나가는 22·3000/4000 아웃바운드 규칙 추가 |
+| 로컬 개발 시 DB 연결 타임아웃 | `.env`가 예전 AWS 서버 또는 새 DB 서버(사설 IP)를 가리킴 | 로컬은 각자 컴퓨터에 MySQL 설치 + `db/schema.sql`/`seed.sql` 적용 |
+| Cloudflare Proxied 모드로 인한 인증서 이슈 가능성 | A레코드가 기본값(Proxied)으로 저장됨 | DNS only(회색 구름)로 변경 |
+
+## 7. 현재 상태
+
+`https://iksan.store` 실제 도메인 기준으로 FE 화면·BE API(DB 연동 포함)까지 전부 정상 동작 확인 완료. `main`에 merge되면 자동으로 빌드·배포되는 CI/CD 파이프라인도 검증 완료된 상태입니다.
+
+---
