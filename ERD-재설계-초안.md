@@ -6,6 +6,7 @@
 
 **개정 이력**
 - 2026-08-04: [API 재설계 초안](API-재설계-초안) 8장(DB 스키마 변경) 기준으로 최초 작성 — `categories`, `wishlists` 테이블 신규, `products.category_id` 컬럼 추가
+- 2026-08-04: 재검토 — `users.nickname`에 실제 스키마 기준 `COLLATE utf8mb4_0900_ai_ci` 반영(기존 참고 페이지가 반영 전 버전이었음), `products.name`/`brand` 콜레이션 근거 문구 보강
 
 ---
 
@@ -31,7 +32,7 @@ CREATE TABLE users (
     id              BIGINT AUTO_INCREMENT PRIMARY KEY,
     email           VARCHAR(255) NOT NULL,
     password        VARCHAR(255) NOT NULL,
-    nickname        VARCHAR(50) NOT NULL,
+    nickname        VARCHAR(50) COLLATE utf8mb4_0900_ai_ci NOT NULL,
     created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT uq_users_email UNIQUE (email),
@@ -40,6 +41,7 @@ CREATE TABLE users (
 ```
 
 - `email`, `nickname` : UNIQUE 적용 → 409 EMAIL_ALREADY_EXISTS, 409 NICKNAME_ALREADY_EXISTS 응답 근거
+- `nickname` : `COLLATE utf8mb4_0900_ai_ci`로 대소문자 비구분 통일 (`db/migrate_nickname_collation.sql`로 별도 반영됨, M3 범위는 아니지만 실제 스키마 기준으로 표기). [API 재설계 초안](API-재설계-초안) 1-1의 "영문 대소문자를 구분하지 않고 중복 처리"가 이 콜레이션으로 구현됨
 
 ---
 
@@ -86,6 +88,7 @@ CREATE TABLE products (
 - `category_id` : 신규 추가 컬럼. `categories(id)` 참조, `ON DELETE RESTRICT`(연결된 상품이 있으면 카테고리 삭제 차단, 카테고리 없는 상품이 생기는 것을 방지)
 - `brand` : 기존 그대로 유지(매장명 성격). category(상품 유형)와 brand(매장명)는 별개 축으로 취급하며, 이번 범위에서 Store 테이블 정규화는 하지 않음
 - `usage_info` : 기존과 동일, 유효기간 등 이용 안내 문구를 텍스트로만 저장 (예: "발급일로부터 30일 이내 사용 가능"). 별도 유효기간 필드/자동 만료 기능 없음
+- `name`, `brand` : 별도 `COLLATE` 지정 없이 DB 기본 콜레이션(`utf8mb4_unicode_ci`, 대소문자 비구분)을 그대로 따릅니다. [API 재설계 초안](API-재설계-초안) 3-1의 "keyword 검색은 대소문자를 구분하지 않는다"는 정책이 이 기본 콜레이션에 근거합니다
 - 위 CREATE문은 마이그레이션 완료 후 최종 스키마 기준입니다. 마이그레이션 중간 단계에서는 `category_id`가 `NULL` 허용 상태를 거치며, 데이터 매핑·검증 완료 후 `NOT NULL`로 전환합니다 (8번 "마이그레이션 순서" 참고)
 
 ---
