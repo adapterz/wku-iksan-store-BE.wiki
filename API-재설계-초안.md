@@ -210,10 +210,9 @@
 
 | Response status | data |
 | --- | --- |
-| 200 | `{ "status":200, "code":"WISHLIST_REMOVE_SUCCESS", "message":null, "data":{ "productId":1 } }` |
+| 200 | `{ "status":200, "code":"WISHLIST_REMOVE_SUCCESS", "message":null, "data":{ "productId":1 } }` (이미 해제된 찜을 다시 요청해도 200, 멱등 처리)|
 | 400 | `{ "status":400, "code":"INVALID_PRODUCT_ID", "message":null, "data":null }` |
 | 401 | `{ "status":401, "code":"UNAUTHORIZED", "message":null, "data":null }` |
-| 404 | `{ "status":404, "code":"WISHLIST_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
 ### 5-3. 내 찜 목록 조회
@@ -380,7 +379,6 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 | `WISHLIST_REMOVE_SUCCESS` | 성공 200 | 찜 해제 성공 | `DELETE /api/wishlists/:productId` |
 | `WISHLIST_LIST_SUCCESS` | 성공 200 | 찜 목록 조회 성공 | `GET /api/wishlists` |
 | `PRODUCT_ALREADY_WISHED` | 에러 409 | 이미 찜한 상품 (UNIQUE 제약 위반 포함) | `POST /api/wishlists` |
-| `WISHLIST_NOT_FOUND` | 에러 404 | 찜 내역 없음 | `DELETE /api/wishlists/:productId` |
 | `INVALID_CATEGORY_ID` | 에러 400 | categoryId가 양의 정수가 아님 | `GET /api/products` |
 | `INVALID_KEYWORD` | 에러 400 | keyword가 공백/빈 문자열만 존재 | `GET /api/products` |
 | `INVALID_PRODUCT_ID` | 에러 400 | productId가 양의 정수가 아님 | `GET /api/products/:id`, `POST /api/wishlists`, `DELETE /api/wishlists/:productId` |
