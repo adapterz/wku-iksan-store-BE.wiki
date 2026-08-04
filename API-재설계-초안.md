@@ -58,7 +58,7 @@
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| POST | `/api/auth/login` | `email: String, password: String` | 필수: email, password. 이메일은 회원가입과 동일하게 정규화·검증하고, 비밀번호는 기존 사용자 호환을 위해 입력 원문을 그대로 비교 |
+| POST | `/api/auth/login` | `email: String, password: String` | 필수: email, password. 이메일은 회원가입과 동일하게 정규화·검증하고, 비밀번호는 기존 사용자 호환을 위해 별도 형식 검증 없이 원문을 bcrypt로 비교 |
 
 > 로그인 이메일은 앞뒤 공백 제거와 소문자 통일 후 형식·길이를 검사합니다. 비밀번호는 필수값과 문자열 타입만 확인한 뒤 원문을 `bcrypt.compare()`에 전달합니다. 이메일 미존재와 비밀번호 불일치는 모두 `INVALID_EMAIL_OR_PASSWORD`로 통일합니다.
 
