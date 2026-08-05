@@ -73,8 +73,8 @@ API 명세: 3-1(상품 목록 조회/검색/카테고리 필터), 3-2(상품 상
 ```sql
 CREATE TABLE products (
     id              BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name            VARCHAR(255) NOT NULL,
-    brand           VARCHAR(255) NOT NULL,
+    name            VARCHAR(255) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+    brand           VARCHAR(255) COLLATE utf8mb4_0900_ai_ci NOT NULL,
     price           INT NOT NULL,
     thumbnail_url   VARCHAR(500),
     description     TEXT,
