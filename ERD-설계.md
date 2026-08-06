@@ -8,14 +8,14 @@
 
 ## 1. 전체 구조 개요
 
-| 테이블 | 설명 | 관계 | 비고 |
-| --- | --- | --- | --- |
-| users | 회원 정보 | orders(1:N), gifts(1:N, receiver/sender), wishlists(1:N) | 변경 없음 |
-| categories | 상품 카테고리 정보 | products(1:N) | 신규 |
-| products | 상품 정보 | orders(1:N), wishlists(1:N), categories(N:1) | 변경 (`category_id` 추가) |
-| orders | 주문 정보 | users(N:1), products(N:1), gifts(1:1) | 변경 없음 |
-| gifts | 선물함/바코드 정보 | orders(1:1), users(N:1, receiver/sender) | 변경 없음 |
-| wishlists | 찜(위시리스트) 정보 | users(N:1), products(N:1) | 신규 |
+| 테이블 | 설명 | 관계 |
+| --- | --- | --- |
+| users | 회원 정보 | orders(1:N), gifts(1:N, receiver/sender), wishlists(1:N) |
+| categories | 상품 카테고리 정보 | products(1:N) |
+| products | 상품 정보 | orders(1:N), wishlists(1:N), categories(N:1) |
+| orders | 주문 정보 | users(N:1), products(N:1), gifts(1:1) |
+| gifts | 선물함/바코드 정보 | orders(1:1), users(N:1, receiver/sender) |
+| wishlists | 찜(위시리스트) 정보 | users(N:1), products(N:1) |
 
 ---
 
