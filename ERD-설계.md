@@ -19,7 +19,7 @@
 
 ---
 
-## 2. users 테이블 — 변경 없음
+## 2. users 테이블
 
 API 명세: 1-1(회원가입), 1-2(로그인), 2-1(유저 검색) 반영
 
@@ -41,7 +41,7 @@ CREATE TABLE users (
 
 ---
 
-## 3. categories 테이블 — 신규
+## 3. categories 테이블
 
 API 명세: [API 재설계 초안](API-재설계-초안) 4-1(카테고리 목록 조회), 8-1(DB 스키마 변경) 반영
 
@@ -62,7 +62,7 @@ CREATE TABLE categories (
 
 ---
 
-## 4. products 테이블 — 변경 (`category_id` 컬럼 추가)
+## 4. products 테이블 (`category_id` 컬럼 추가)
 
 API 명세: 3-1(상품 목록 조회/검색/카테고리 필터), 3-2(상품 상세 조회), 8-2(DB 스키마 변경) 반영
 
@@ -89,7 +89,7 @@ CREATE TABLE products (
 
 ---
 
-## 5. orders 테이블 — 변경 없음
+## 5. orders 테이블
 
 API 명세: 6-1(주문 생성), 6-2(주문 상세 조회) 반영
 
@@ -119,7 +119,7 @@ CREATE TABLE orders (
 
 ---
 
-## 6. gifts 테이블 — 변경 없음
+## 6. gifts 테이블
 
 API 명세: 7-1(받은 선물 조회), 7-2(선물 바코드 상세 조회), 7-3(바코드 사용) 반영
 
@@ -144,7 +144,7 @@ CREATE TABLE gifts (
 
 ---
 
-## 7. wishlists 테이블 — 신규
+## 7. wishlists 테이블
 
 API 명세: 5-1(찜 등록), 5-2(찜 해제), 5-3(내 찜 목록 조회), 8-3(DB 스키마 변경) 반영
 
@@ -169,7 +169,7 @@ CREATE TABLE wishlists (
 
 ---
 
-## 8. 마이그레이션 순서 (M3 신규 스키마 적용)
+## 8. 마이그레이션 순서
 
 1. `categories` 테이블 생성
 2. 카테고리 데이터 등록
