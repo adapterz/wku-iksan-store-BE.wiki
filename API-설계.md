@@ -124,13 +124,14 @@
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/products?keyword={keyword}&categoryId={categoryId}` | - | 인증 불필요. `keyword`(선택): 상품명(name)+브랜드명(brand) LIKE 검색, 미전달 시 전체 조회. `categoryId`(선택): 카테고리 정확 일치 필터(양의 정수). 두 파라미터 동시 사용 시 AND 조건 |
+| GET | `/api/products?keyword={keyword}&categoryId={categoryId}&brand={brand}` | - | 인증 불필요. `keyword`(선택): 상품명(name)+브랜드명(brand) LIKE 검색, 미전달 시 전체 조회. `categoryId`(선택): 카테고리 정확 일치 필터(양의 정수). `brand`(선택, M4): 브랜드명 **정확 일치** 필터(LIKE 아님). 세 파라미터는 함께 사용 시 AND 조건 |
 
 | Response status | data |
 | --- | --- |
 | 200 | `{ "status":200, "code":"PRODUCT_LIST_SUCCESS", "message":null, "data":[ { "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "categoryId":1, "categoryName":"음료" } ] }` |
 | 400 | `{ "status":400, "code":"INVALID_KEYWORD", "message":null, "data":null }` (keyword가 공백/빈 문자열만 존재) |
 | 400 | `{ "status":400, "code":"INVALID_CATEGORY_ID", "message":null, "data":null }` (categoryId가 양의 정수가 아닌 경우) |
+| 400 | `{ "status":400, "code":"INVALID_BRAND", "message":null, "data":null }` (brand가 빈 문자열이거나 255자 초과, M4) |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
 > **파라미터 바인딩**: 사용자 입력을 SQL 문자열에 직접 결합하지 않고 `?` 바인딩으로 처리합니다.
@@ -142,6 +143,7 @@
 > `keyword`는 trim 후 최대 100자까지 허용합니다(초과 시 `400 INVALID_KEYWORD`). 검색 결과가 없거나, categoryId가 유효한 양의 정수이지만 해당 카테고리에 속한 상품이 없는 경우, 또는 그런 categoryId 자체가 categories 테이블에 존재하지 않는 경우에도(카테고리 존재 여부는 별도로 검증하지 않음) 에러가 아닌 200 / data: []로 응답합니다.
 > keyword 검색은 대소문자를 구분하지 않습니다(products 테이블 collation utf8mb4_0900_ai_ci 기준). 초성 검색은 지원 범위 밖입니다.
 > 목록 응답에는 `isWished`를 포함하지 않습니다 (3-2 하단 "찜 여부 처리 기준" 참고).
+> **(M4)** `brand` 필터는 `WHERE p.brand = ?`로 완전 일치 비교합니다(LIKE 아님). 브랜드 후보 목록은 10-1 `GET /api/brands`로 먼저 조회한 뒤, 그 값 그대로 `brand` 파라미터에 넘기는 흐름을 전제로 합니다.
 
 ### 3-2. 상품 상세 조회
 
@@ -383,3 +385,53 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 
 > `REQUIRED_PRODUCT_ID`, `PRODUCT_NOT_FOUND`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
 > `CATEGORY_IN_USE`는 현재 M3 범위에 카테고리 삭제 API가 없어 아직 호출되는 곳이 없습니다. `categories(id)` FK를 `ON DELETE RESTRICT`로 걸어두었으므로, 나중에 삭제 API가 추가될 때 DB 레벨 FK 위반을 이 코드로 변환해서 응답하기 위해 미리 정의해둔 것입니다.
+
+---
+
+## 10. 브랜드 · 상품 랭킹 (M4)
+
+**개정 이력**
+- 2026-08-17: PR #45(브랜드 필터), #46(브랜드 목록), #47(찜 랭킹) 머지 완료 반영. 3-1의 `brand` 필터 파라미터도 이번에 함께 반영.
+
+### 10-1. 브랜드 목록 조회
+
+| Request method | url | body | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/brands?keyword={keyword}` | - | 인증 불필요. `keyword`(선택): 브랜드명 LIKE 검색. **미전달 시** 상품 수(`productCount`) 기준 상위 4개 대표 브랜드만 반환(브랜드 모아보기), **전달 시** 개수 제한 없이 일치하는 모든 브랜드 반환(브랜드 검색) |
+
+| Response status | data |
+| --- | --- |
+| 200 | `{ "status":200, "code":"BRAND_LIST_SUCCESS", "message":null, "data":[ { "brand":"익산역 카페", "productCount":3, "thumbnailUrl":"https://.../p1.jpg" } ] }` |
+| 400 | `{ "status":400, "code":"INVALID_KEYWORD", "message":null, "data":null }` (keyword가 공백/빈 문자열만 존재하거나 100자 초과) |
+| 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
+
+> 정렬 기준은 `productCount DESC, brand ASC`입니다.
+> `thumbnailUrl`은 해당 브랜드에 속한 상품 중 `id`가 가장 작은(가장 먼저 등록된) 상품의 썸네일 하나를 대표로 반환합니다.
+> `keyword`는 3-1과 동일하게 trim 후 최대 100자까지 허용하며, 검증 규칙과 에러코드(`INVALID_KEYWORD`)를 그대로 재사용합니다.
+
+### 10-2. 상품 랭킹 조회 (찜 순위)
+
+| Request method | url | body | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/products/ranking` | - | 인증 불필요. 찜(wishlist) 개수 기준 인기 상품 **상위 10개** 조회. 찜이 **1개 이상**인 상품만 포함(0개 상품은 제외) |
+
+| Response status | data |
+| --- | --- |
+| 200 | `{ "status":200, "code":"PRODUCT_RANKING_SUCCESS", "message":null, "data":[ { "rank":1, "id":5, "name":"익산 한우 불고기 세트", "brand":"익산축산협동조합", "price":65000, "thumbnailUrl":"https://.../p5.jpg", "categoryId":3, "categoryName":"축산·농산물", "wishlistCount":12 } ] }` |
+| 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
+
+> 정렬 기준은 `wishlistCount DESC, id ASC`이며, 상위 10개로 고정됩니다(페이지네이션 없음, 쿼리 파라미터 없음).
+> `rank`는 DB 컬럼이 아니라 응답 배열 순번(1부터)을 서버가 계산해서 내려주는 값입니다.
+> URL 경로가 `/api/products/:id`보다 먼저 등록되어야 `ranking`이 상품 ID로 오인되지 않습니다(라우터 등록 순서 주의).
+
+---
+
+## 11. 신규 코드 목록 (M4)
+
+| 코드 | 구분 | 설명 | 사용 API |
+| --- | --- | --- | --- |
+| `BRAND_LIST_SUCCESS` | 성공 200 | 브랜드 목록 조회 성공 | `GET /api/brands` |
+| `PRODUCT_RANKING_SUCCESS` | 성공 200 | 찜 랭킹 조회 성공 | `GET /api/products/ranking` |
+| `INVALID_BRAND` | 에러 400 | brand가 빈 문자열이거나 255자 초과 | `GET /api/products` |
+
+> `INVALID_KEYWORD`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
