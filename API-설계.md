@@ -134,12 +134,28 @@
 | 400 | `{ "status":400, "code":"INVALID_BRAND", "message":null, "data":null }` (brand가 빈 문자열이거나 255자 초과, M4) |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> **파라미터 바인딩**: 사용자 입력을 SQL 문자열에 직접 결합하지 않고 `?` 바인딩으로 처리합니다.
+> **검색 조건 및 파라미터 바인딩**: 사용자 입력을 SQL 문자열에 직접 결합하지 않고 `?` 바인딩으로 처리합니다. `keyword`는 공백을 기준으로 검색 단어를 나누며, 각 단어가 상품명(`name`) 또는 브랜드명(`brand`) 중 한 곳에는 모두 포함되어야 합니다. 예를 들어 `익산 커피`는 아래처럼 단어별 조건을 `AND`로 연결합니다.
 > ```sql
-> WHERE (name LIKE ? ESCAPE '!' OR brand LIKE ? ESCAPE '!')
->   AND category_id = ?
+> WHERE (p.name LIKE ? ESCAPE '!' OR p.brand LIKE ? ESCAPE '!')
+>   AND (p.name LIKE ? ESCAPE '!' OR p.brand LIKE ? ESCAPE '!')
+>   AND p.category_id = ?
 > ```
-> `%`, `_`, 이스케이프 문자는 바인딩 전 이스케이프 처리하며, `keyword`/`categoryId`의 존재 여부에 따라 조건절과 파라미터를 동적으로 구성합니다.
+> 각 검색 단어의 바인딩 값은 `%검색어%` 형태이며, `%`, `_`, 이스케이프 문자는 일반 문자로 검색되도록 바인딩 전에 이스케이프합니다. `keyword`/`categoryId`/`brand`의 존재 여부에 따라 조건절과 파라미터를 동적으로 구성합니다.
+>
+> **관련도 정렬**: 검색 결과는 전체 검색 문구를 기준으로 `상품명 정확 일치 → 브랜드명 정확 일치 → 상품명 시작 일치 → 브랜드명 시작 일치 → 상품명 포함 → 브랜드명 포함` 순으로 정렬합니다. 다중 단어 검색은 이 순서에 더해 각 단어의 관련도 점수 합계가 높은 결과를 먼저 표시하고, 관련도가 같으면 `p.id ASC`로 정렬합니다.
+> ```sql
+> ORDER BY CASE
+>   WHEN p.name = ? THEN 1
+>   WHEN p.brand = ? THEN 2
+>   WHEN p.name LIKE ? ESCAPE '!' THEN 3
+>   WHEN p.brand LIKE ? ESCAPE '!' THEN 4
+>   WHEN p.name LIKE ? ESCAPE '!' THEN 5
+>   WHEN p.brand LIKE ? ESCAPE '!' THEN 6
+>   ELSE 7
+> END ASC,
+> /* 다중 단어인 경우 단어별 CASE 점수 합계를 추가로 비교 */
+> p.id ASC
+> ```
 > `keyword`는 trim 후 최대 100자까지 허용합니다(초과 시 `400 INVALID_KEYWORD`). 검색 결과가 없거나, categoryId가 유효한 양의 정수이지만 해당 카테고리에 속한 상품이 없는 경우, 또는 그런 categoryId 자체가 categories 테이블에 존재하지 않는 경우에도(카테고리 존재 여부는 별도로 검증하지 않음) 에러가 아닌 200 / data: []로 응답합니다.
 > keyword 검색은 대소문자를 구분하지 않습니다(products 테이블 collation utf8mb4_0900_ai_ci 기준). 초성 검색은 지원 범위 밖입니다.
 > 목록 응답에는 `isWished`를 포함하지 않습니다 (3-2 하단 "찜 여부 처리 기준" 참고).
