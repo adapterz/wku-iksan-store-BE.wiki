@@ -408,6 +408,7 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 
 **개정 이력**
 - 2026-08-17: PR #45(브랜드 필터), #46(브랜드 목록), #47(찜 랭킹) 머지 완료 반영. 3-1의 `brand` 필터 파라미터도 이번에 함께 반영.
+- 2026-08-24: [PR #51](https://github.com/adapterz/wku-iksan-store-BE/pull/51) 랭킹 결과 5분 캐시 및 응답 메타데이터(`meta.computedAt`) 반영.
 
 ### 10-1. 브랜드 목록 조회
 
