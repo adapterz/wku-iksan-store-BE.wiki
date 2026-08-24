@@ -433,11 +433,13 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 
 | Response status | data |
 | --- | --- |
-| 200 | `{ "status":200, "code":"PRODUCT_RANKING_SUCCESS", "message":null, "data":[ { "rank":1, "id":5, "name":"익산 한우 불고기 세트", "brand":"익산축산협동조합", "price":65000, "thumbnailUrl":"https://.../p5.jpg", "categoryId":3, "categoryName":"축산·농산물", "wishlistCount":12 } ] }` |
+| 200 | `{ "status":200, "code":"PRODUCT_RANKING_SUCCESS", "message":null, "data":[ { "rank":1, "id":5, "name":"익산 한우 불고기 세트", "brand":"익산축산협동조합", "price":65000, "thumbnailUrl":"https://.../p5.jpg", "categoryId":3, "categoryName":"축산·농산물", "wishlistCount":12 } ], "meta":{ "computedAt":"2026-08-22T08:30:00.000Z" } }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
 > 정렬 기준은 `wishlistCount DESC, id ASC`이며, 상위 10개로 고정됩니다(페이지네이션 없음, 쿼리 파라미터 없음).
 > `rank`는 DB 컬럼이 아니라 응답 배열 순번(1부터)을 서버가 계산해서 내려주는 값입니다.
+> 랭킹 결과는 서버에서 5분간 캐시하며, 캐시가 유지되는 동안 모든 요청에 동일한 랭킹 결과를 반환합니다.
+> `meta.computedAt`은 현재 랭킹 결과를 계산한 시각(ISO 8601 형식)이며, 캐시가 갱신되면 함께 변경됩니다.
 > URL 경로가 `/api/products/:id`보다 먼저 등록되어야 `ranking`이 상품 ID로 오인되지 않습니다(라우터 등록 순서 주의).
 
 ---
