@@ -341,3 +341,118 @@ GitHub Actions
 `https://iksan.store` 실제 도메인 기준으로 FE 화면·BE API(DB 연동 포함)까지 전부 정상 동작 확인 완료. `main`에 merge되면 자동으로 빌드·배포되는 CI/CD 파이프라인도 검증 완료된 상태입니다.
 
 ---
+
+# 서버 보안 강화 작업 정리 — Tailscale SSH 격리 & Portainer/Private Registry
+
+## 1. Tailscale로 SSH 접속 격리
+
+### 배경 및 목표
+
+기존에는 Nginx 서버(유일하게 공인 IP를 가진 서버)를 경유하면 FE/BE/DB까지 SSH로 도달할 수 있는 경로가 있었습니다. Nginx가 뚫리면 그 경로를 타고 다른 서버까지 위험해질 수 있어서, FE/BE/DB의 SSH를 VPN(Tailscale)에 연결된 상태에서만 가능하도록 격리했습니다. Nginx는 웹 트래픽의 유일한 진입점 역할을 계속해야 하므로 SSH는 기존 방식(공인 IP + 키 인증) 그대로 유지했습니다.
+
+### 적용 내용
+
+**서버별 SSH 접속 방식**
+
+| 서버 | 접속 방식 |
+|---|---|
+| Nginx | 변경 없음 (공인 IP + 키 인증) |
+| FE, BE | Tailscale 연결 시에만 SSH 가능 |
+| DB | Tailscale 연결 시에만 SSH 가능 |
+
+
+**진행 단계**
+
+1. FE/BE/DB 서버에 Tailscale 설치, 팀 계정으로 연결
+2. 각 서버 UFW에 `tailscale0` 인터페이스로 들어오는 22번 포트 허용 규칙 추가
+3. Tailscale IP로 접속 성공 확인
+4. 기존 "Nginx발 22번" 허용 규칙 삭제 (DB는 즉시 삭제, FE/BE는 CI/CD 워크플로우 전환 후 삭제)
+
+**CI/CD(GitHub Actions) 워크플로우 변경**
+
+기존에는 GitHub Actions가 Nginx를 경유(`proxy_host`)해서 FE/BE에 SSH로 배포했는데, Tailscale 도입 후에는 GitHub 러너 자체를 tailnet에 합류시켜 직접 연결하도록 변경했습니다.
+
+```yaml
+deploy:
+  needs: build-and-push
+  runs-on: ubuntu-latest
+  steps:
+    - name: Tailscale 연결
+      uses: tailscale/github-action@v2
+      with:
+        authkey: ${{ secrets.TS_AUTHKEY }}
+
+    - name: BE 서버에 SSH 접속해 재배포
+      uses: appleboy/ssh-action@v1
+      with:
+        host: ${{ secrets.BE_HOST }}
+        username: ${{ secrets.BE_USER }}
+        key: ${{ secrets.CICD_SSH_KEY }}
+        script: |
+          cd ~/wku-iksan-store-BE
+          ./deploy.sh
+```
+
+바뀐 점:
+- `tailscale/github-action@v2` 스텝 신규 추가 (SSH 스텝보다 먼저 실행)
+- `proxy_host`, `proxy_username`, `proxy_key` 삭제 (Tailscale은 메쉬 네트워크라 Nginx 경유 불필요)
+- `BE_HOST`/`FE_HOST` Secret 값을 사설 IP → Tailscale IP로 교체
+
+**주의했던 부분**: 워크플로우 코드 변경과 Secret 값(IP) 변경은 반드시 같은 시점에 함께 적용해야 합니다. 한쪽만 먼저 바뀌면 그 사이에 배포가 깨집니다.
+
+### 팀원이 알아야 할 것
+
+DB(또는 FE/BE)에 개인적으로 SSH 접속해야 하는 경우:
+
+1. Tailscale 설치 (tailscale.com/download)
+2. 팀 계정으로 로그인
+3. 접속 방식 변경
+   ```bash
+   # 기존 (더 이상 안 됨)
+   ssh db
+
+   # 앞으로
+   ssh -i 키파일경로 ubuntu@100.100.1.1
+   ```
+
+실제 서비스(`https://iksan.store`)와 자동배포는 이 작업으로 영향받지 않습니다.
+
+---
+
+## 2. Portainer + Private Docker Registry 도입
+
+### 배경 및 목표
+
+기존에는 Docker Hub(공개 계정)에 이미지를 올리고 받아왔는데, 이를 자체 호스팅 Private Registry(`registry.iksan.store`)로 대체하고, Portainer로 컨테이너를 GUI에서 관리할 수 있게 했습니다.
+
+### 구성
+
+```
+GitHub Actions
+      │  이미지 빌드 → registry.iksan.store로 push
+      ▼
+[Nginx 서버]
+      ├─ Portainer (9443, Tailscale 전용)
+      └─ registry:2 컨테이너 (5000번, Nginx가 /v2/ 경로로 리버스 프록시)
+              │
+      FE/BE 서버가 배포 시 registry.iksan.store에서 pull
+```
+
+- Portainer는 `https://<Nginx Tailscale IP>:9443`으로 접속, 관리자 계정으로 로그인
+- Portainer는 자신이 설치된 서버(Nginx)의 컨테이너만 보여줍니다. FE/BE는 별도의 Docker 데몬이라 이 화면에 안 나타납니다 (여러 서버를 한 화면에서 보려면 Agent 설치가 추가로 필요하지만, 지금은 Registry 관리가 목적이라 하지 않았습니다)
+
+### 겪은 문제와 해결
+
+Registry로 이미지를 push하는 과정에서 `unknown blob` 에러로 여러 차례 실패했고, 원인이 두 가지였습니다.
+
+| 문제 | 원인 | 해결 |
+|---|---|---|
+| 이미지 업로드가 중간에 끊김 | nginx가 registry로 보내는 연결이 기본값 HTTP/1.0이라, Docker의 분할 업로드(chunked)를 처리 못 함 | `location /v2/`에 `proxy_http_version 1.1;` 추가 |
+| 설정을 고쳤는데도 반영이 안 됨 | nginx 설정 파일이 컨테이너에 bind mount로 연결되어 있어서, 파일을 고치고 `nginx -s reload`만 하면 컨테이너가 여전히 옛날 파일을 붙잡고 있는 경우가 있음 | `docker compose down && up -d`로 완전히 재생성 후, `docker exec nginx nginx -T`로 실제 적용된 설정을 확인 |
+| 업로드가 마지막 단계에서 계속 실패 | registry가 자신이 HTTPS 뒤에 있다는 걸 몰라서, 업로드 이어가기 주소를 `http://`로 잘못 생성 → nginx가 그 요청을 HTTPS로 리다이렉트(301)하는데 업로드 요청은 리다이렉트를 안 따라가서 조용히 실패 | `proxy_set_header X-Forwarded-Proto $scheme;`, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` 추가 |
+
+**참고**: 두 번째 문제(bind mount 미반영)는 이전에도 겪었던 패턴입니다. 앞으로 nginx 설정을 고칠 때는 `reload`만으로 끝내지 말고, 반드시 `nginx -T`로 실제 반영 여부까지 확인하는 것을 권장합니다.
+
+### 결과
+
+`registry.iksan.store`로 이미지 push·pull이 정상 동작하는 것까지 확인했고, BE/FE의 `deploy.yml`·`docker-compose.yml`도 전부 이 레지스트리 기준으로 전환 완료되어 Docker Hub는 더 이상 사용하지 않습니다.
