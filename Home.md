@@ -7,7 +7,7 @@
   - [BE-Aon](BE-Aon)
   - [BE-Ethan](BE-Ethan)
 - [Cloud](Cloud)
-- [Cloud](Cloud)
+- [Cloud2](Cloud2)
 
 > FE 문서는 이 위키에 없습니다. FE 저장소 위키를 참고하세요.
 
