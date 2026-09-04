@@ -220,7 +220,7 @@ orders (1) ── (0..1) gifts           [gifts.order_id UNIQUE]
 
 ## 10. reviews 테이블 — 구현 예정
 
-설계·검토: [리뷰 페이지 설계 이슈 #77](https://github.com/adapterz/wku-iksan-store-BE/issues/77). 담당: Ethan. API: [API 설계 12장](API-설계#12-리뷰-api--구현-예정).
+설계·검토: [리뷰 페이지 설계 이슈 #77](https://github.com/adapterz/wku-iksan-store-BE/issues/77). API: [API 설계 12장](API-설계#12-리뷰-api--구현-예정).
 
 ### 10-1. 관계와 보존 정책
 
@@ -279,14 +279,14 @@ BE에서 별점·상태를 검증하고 DB에서도 허용 범위를 제한합�
 [MySQL CHECK 설명](https://dev.mysql.com/blog-archive/mysql-8-0-16-introducing-check-constraint/)
 
 상품의 물리 삭제는 기존 orders.product_id FK도 제한합니다. 리뷰 FK의 RESTRICT는 이력 보존 방향을 유지합니다.
-상품 판매 중지·숨김에 필요한 컬럼과 관리자 API는 Aon과 별도 설계에서 확정하며, 이번에는 구현하지 않습니다.
+상품 판매 중지·숨김에 필요한 컬럼과 관리자 API는 별도 관리자 기능 설계에서 확정하며, 이번에는 구현하지 않습니다.
 
 ### 10-4. 작업·운영 반영 순서
 
 1. 이슈·Wiki 설계 정리 및 검토.
 2. 후속 구현 작업에서 `db/migrate_reviews.sql`, `db/schema.sql`, `db/ERD.md` 반영.
 3. 로컬 DB 버전·제약 확인, API 구현·통합 테스트·샘플 검증.
-4. **#87의 운영 DB 반영·배포·검증 완료를 담당자에게 확인.**
+4. **#87의 운영 DB 반영·배포·검증 완료 확인.**
 5. 운영 DB 버전 확인·백업 → 리뷰 마이그레이션·제약 확인 → BE 배포·검증 → FE 연동.
 
 이 문서의 SQL은 설계 예시입니다. 이번 문서 정리에서는 SQL 파일이나 운영 DB를 변경하지 않습니다.

@@ -467,7 +467,6 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 ## 12. 리뷰 API — 구현 예정
 
 기준 문서: [리뷰 페이지 설계 이슈 #77](https://github.com/adapterz/wku-iksan-store-BE/issues/77).
-담당: **Ethan(BE·샘플 페이지)**. API·ERD 검토: Aon. 운영 DB 적용: Bio와 일정 협의.
 문서·로컬 개발은 진행하며, 운영 배포는 #87 완료 확인 후 별도 진행합니다.
 
 ### 12-1. 정책·경로
