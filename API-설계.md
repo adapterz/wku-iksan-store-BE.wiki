@@ -1,4 +1,6 @@
-# API 설계 (전체 통합본: 기존 API + M3 신규 — 찜 / 검색 / 카테고리)
+# API 설계
+
+> 2026-09-04: 리뷰 연동과 관련된 기존 상품·주문·선물·브랜드 명세를 develop `4c58115` 기준으로 정리했습니다. **12장은 구현 예정인 리뷰 API 설계이며 현재 제공되는 API가 아닙니다.** 운영 배포 상태는 [운영 배포·마이그레이션 이슈 #87](https://github.com/adapterz/wku-iksan-store-BE/issues/87)에서 별도로 확인합니다.
 
 **개정 이력**
 - 2026-07-24: [이슈 #7](https://github.com/adapterz/wku-iksan-store-BE/issues/7) 검토 반영 (찜 상태 처리 기준 / FK 타입 / 검색 바인딩 / 입력 검증 / 카테고리 스키마)
@@ -8,11 +10,11 @@
 
 ## 0. 설계 원칙
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`
-- 응답 포맷: `{ status, code, message, data }` (전 구간 동일)
+- 응답 포맷: `{ status, code, message, data, meta? }` (메타데이터가 필요할 때만 `meta` 포함)
 - 인증: `express-session` 쿠키 + `requireLogin` 미들웨어 (미인증 시 401 UNAUTHORIZED)
 - 필드 매핑: DB snake_case → 응답 camelCase
 - 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `CANNOT_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `COMMON_PASSWORD`, `FORBIDDEN_NOT_OWNER`, `INTERNAL_SERVER_ERROR`
-- 페이지네이션: **도입하지 않음**. 추후 실제 응답 속도·트래픽에서 성능 이슈가 체감될 때 재검토
+- 페이지네이션: 기존 기본 목록은 유지합니다. 지속적으로 데이터가 증가하는 **리뷰 목록에는 page/limit 페이지네이션을 도입할 예정**입니다(12장).
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 ---
 
@@ -169,7 +171,7 @@
 
 | Response status | data |
 | --- | --- |
-| 200 | `{ "status":200, "code":"PRODUCT_DETAIL_SUCCESS", "message":null, "data":{ "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "description":"...", "usageInfo":"발급일로부터 30일 이내 사용 가능", "categoryId":1, "categoryName":"음료" } }` |
+| 200 | `{ "status":200, "code":"PRODUCT_DETAIL_SUCCESS", "message":null, "data":{ "id":1, "name":"익산역 아메리카노 교환권", "brand":"익산역점", "price":4500, "thumbnailUrl":"https://.../p1.jpg", "description":"...", "descriptionImageUrl":null, "validPeriod":"샘플 유효기간 안내", "usageMethod":"샘플 사용 방법", "exchangeLocation":"샘플 교환처", "caution":"샘플 주의사항", "categoryId":1, "categoryName":"음료" } }` |
 | 400 | `{ "status":400, "code":"INVALID_PRODUCT_ID", "message":null, "data":null }` (productId가 양의 정수가 아닌 경우) |
 | 404 | `{ "status":404, "code":"PRODUCT_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
@@ -282,12 +284,15 @@
 | 404 | `{ "status":404, "code":"ORDER_NOT_FOUND", "message":null, "data":null }` |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> `isSelfGift`가 true인 경우에도 `receiver`에는 항상 본인 정보(userId, nickname)가 채워져서 반환됩니다. (null 반환 없음)
+> `receiver.nickname`은 현재 회원 닉네임이 아닌 주문 당시 `receiver_nickname_snapshot`을 반환합니다. 수신자 탈퇴 후에는 `receiver.userId`가 `null`이어도 객체와 당시 닉네임은 유지합니다. 주문 상세는 주문자 본인만 조회 가능합니다.
 > `paymentStatus`는 항상 `paid`로 반환됩니다.
 
 ---
 
 ## 7. 선물함 / 바코드
+
+> 현재 `senderNickname`과 `sender.nickname`은 주문 당시 발신자 닉네임 스냅샷을 사용합니다. 발신자 탈퇴 후 상세의 `sender.userId`는 `null`일 수 있지만 수신자의 선물 조회는 유지합니다.
+> **리뷰 연동 예정:** 목록·상세에 `productId`, `canReview`, `reviewId`를 추가합니다(12-4). 아래 예시는 현재 응답이며 예정 필드가 아직 제공된다는 의미는 아닙니다.
 
 ### 7-1. 받은 선물 조회
 
@@ -334,7 +339,9 @@
 
 ---
 
-## 8. DB 스키마 변경 (선행 작업 필요)
+## 8. 기존 M3 DB 스키마 변경 이력
+
+> 기존 카테고리·찜 도입 절차입니다. 리뷰 추가 시 재실행하는 절차가 아니며 리뷰 작업은 12장을 따릅니다.
 
 ### 8-1. `categories` 테이블 (신규)
 
@@ -381,7 +388,7 @@
 
 FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products(id) ON DELETE CASCADE`로 확정합니다. `wishlists`는 회원·상품을 연결하는 관계 데이터이므로, 회원 탈퇴나 상품 삭제가 실제로 일어나면 관련 찜 데이터도 함께 삭제되는 것이 자연스럽다는 판단입니다. `(user_id, product_id)` 조합에는 UNIQUE 제약을 걸어 중복 찜을 막습니다.
 
-다만 `orders` 테이블도 `user_id`/`product_id`를 참조하고 있고(`db/schema.sql`의 `fk_orders_user`, `fk_orders_product`), 이 FK들은 `ON DELETE` 절이 없어 기본값인 RESTRICT로 동작합니다. 즉 주문 이력이 있는 회원·상품은 `orders` FK가 먼저 삭제를 막기 때문에, `wishlists`의 CASCADE가 실제로 실행되는 경우는 "주문 이력은 없지만 찜만 한" 회원·상품을 삭제할 때로 한정됩니다. 회원 탈퇴·상품 삭제 자체의 정책(예: 소프트 삭제 여부)은 이 문서(M3 찜/검색/카테고리 API)의 범위가 아니며, 해당 기능(회원 탈퇴 API 등)을 별도로 설계할 때 그 문서에서 함께 정의합니다.
+현재 develop의 주문 회원 FK(`user_id`, `receiver_id`)는 nullable + `ON DELETE SET NULL`입니다. 회원 탈퇴 시 주문·선물은 보존하고 찜은 CASCADE로 삭제합니다. 상품 FK는 계속 삭제를 제한하므로 주문 이력이 있는 상품의 물리 삭제는 차단됩니다. 리뷰도 회원 탈퇴 후 보존하도록 설계합니다(12장).
 
 ---
 
@@ -414,7 +421,7 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 
 | Request method | url | body | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/brands?keyword={keyword}` | - | 인증 불필요. `keyword`(선택): 브랜드명 LIKE 검색. **미전달 시** 상품 수(`productCount`) 기준 상위 4개 대표 브랜드만 반환(브랜드 모아보기), **전달 시** 개수 제한 없이 일치하는 모든 브랜드 반환(브랜드 검색) |
+| GET | `/api/brands?keyword={keyword}` | - | 인증 불필요. `keyword`(선택): 브랜드명 LIKE 검색. **미전달 시** 전체 브랜드 반환, **전달 시** 일치하는 모든 브랜드 반환. 4개 제한 없음 |
 
 | Response status | data |
 | --- | --- |
@@ -422,7 +429,7 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 | 400 | `{ "status":400, "code":"INVALID_KEYWORD", "message":null, "data":null }` (keyword가 공백/빈 문자열만 존재하거나 100자 초과) |
 | 500 | `{ "status":500, "code":"INTERNAL_SERVER_ERROR", "message":null, "data":null }` |
 
-> 정렬 기준은 `productCount DESC, brand ASC`입니다.
+> 정렬 기준은 `brand ASC`입니다.
 > `thumbnailUrl`은 해당 브랜드에 속한 상품 중 `id`가 가장 작은(가장 먼저 등록된) 상품의 썸네일 하나를 대표로 반환합니다.
 > `keyword`는 3-1과 동일하게 trim 후 최대 100자까지 허용하며, 검증 규칙과 에러코드(`INVALID_KEYWORD`)를 그대로 재사용합니다.
 
@@ -454,3 +461,80 @@ FK 제약은 `user_id → users(id) ON DELETE CASCADE`, `product_id → products
 | `INVALID_BRAND` | 에러 400 | brand가 빈 문자열이거나 255자 초과 | `GET /api/products` |
 
 > `INVALID_KEYWORD`, `UNAUTHORIZED`, `INTERNAL_SERVER_ERROR`는 기존 코드를 그대로 재사용합니다.
+
+---
+
+## 12. 리뷰 API — 구현 예정
+
+기준 문서: [리뷰 페이지 설계 이슈 #77](https://github.com/adapterz/wku-iksan-store-BE/issues/77).
+담당: **Ethan(BE·샘플 페이지)**. API·ERD 검토: Aon. 운영 DB 적용: Bio와 일정 협의.
+문서·로컬 개발은 진행하며, 운영 배포는 #87 완료 확인 후 별도 진행합니다.
+
+### 12-1. 정책·경로
+
+- 사용 완료(`used`)·결제 완료(`paid`)된 선물의 실제 수신자만 작성합니다.
+- 선물 1건당 동시에 리뷰 1개. 사용자 직접 삭제 후 재작성 가능, 회원 탈퇴 시에는 리뷰를 유지합니다.
+- 닉네임은 작성 당시 스냅샷으로 표시하며 탈퇴 여부는 공개하지 않습니다.
+- 공개 목록은 `visible`만 포함하고, 내 리뷰·수정용 단건 조회·수정·삭제는 작성자 본인에게만 허용합니다.
+- 숨김 리뷰도 중복 작성 여부에 포함합니다. 상태 변경·이미지·신고·관리자 화면은 초기 범위에서 제외합니다.
+- 경로 파라미터는 기존 코드처럼 `:id`. 요청 본문의 `giftId`와 필터 `productId`는 그대로 유지합니다.
+
+| 메서드 | 경로 | 입력 / 권한 | 성공 코드 |
+| --- | --- | --- | --- |
+| GET | `/api/products/:id/reviews` | 공개 목록·통계, page/limit/sort | 200 REVIEW_LIST_SUCCESS |
+| POST | `/api/reviews` | 인증, giftId/rating/content | 201 REVIEW_CREATE_SUCCESS |
+| GET | `/api/reviews/me` | 인증, page/limit, 선택 productId | 200 MY_REVIEW_LIST_SUCCESS |
+| GET | `/api/reviews/:id` | 인증, 작성자 본인의 수정용 조회 | 200 REVIEW_DETAIL_SUCCESS |
+| PATCH | `/api/reviews/:id` | 인증, 작성자 본인, rating/content 중 하나 이상 | 200 REVIEW_UPDATE_SUCCESS |
+| DELETE | `/api/reviews/:id` | 인증, 작성자 본인, 행 삭제 | 200 REVIEW_DELETE_SUCCESS |
+
+`/me`를 `/:id`보다 먼저 등록합니다. 상품별 리뷰 경로는 기존 products 라우터에, 나머지는 신규 reviews 라우터에 등록합니다.
+
+### 12-2. 입력·응답 기준
+
+- ID: 양의 정수. `rating`: 숫자형 정수 1~5. `content`: 문자열, trim 후 1~1000자.
+- page: 기본 1, 1 이상의 정수. limit: 기본 10, 1~50의 정수.
+- sort: `latest`, `rating_desc`, `rating_asc`.
+- 최신순은 `created_at DESC, id DESC`; 별점순은 rating 정렬 후 `created_at DESC, id DESC`.
+- product/user ID는 선물·세션에서 서버가 결정합니다. 사용자 요청으로 관계 ID나 status를 수정할 수 없습니다.
+- 성공·오류 응답은 공통 형식을 유지합니다. 세부 응답 필드·코드 초안은 이슈 #77의 5~7장을 기준으로 합니다.
+
+공개 목록의 `data`는 `{ summary: { averageRating, reviewCount }, reviews: [...] }`입니다.
+각 리뷰에는 `reviewId, nickname, rating, content, isMine, createdAt, updatedAt`을 사용합니다.
+평균·개수는 해당 상품 전체 공개 리뷰 기준이며 현재 페이지의 리뷰만 집계하지 않습니다.
+리뷰가 없으면 평균 0.0, 개수 0입니다.
+페이지 정보는 `meta: { page, limit, totalCount, totalPages }`에 담습니다.
+
+### 12-3. 인증·캐시·오류
+
+- 리뷰 관련 응답에 `Cache-Control: private, no-store` 적용. 공개 목록도 로그인 사용자별 `isMine`이 달라질 수 있으므로 공용 캐시에 저장하지 않습니다.
+- FE 상품 sessionStorage 캐시에 리뷰 목록을 넣지 않습니다. 작성·수정·삭제 성공 직후 리뷰 목록·통계와 해당 선물의 리뷰 상태를 다시 조회합니다.
+- 입력 오류 400, 미인증 401, 타인 리뷰 접근 403, 리뷰 미존재 404.
+- 사전 중복 확인과 DB `uq_reviews_gift` 위반 모두 `409 REVIEW_ALREADY_EXISTS`로 처리합니다.
+- 리뷰 내용은 샘플·최종 화면 모두 `textContent`로 출력합니다.
+
+### 12-4. 기존 선물 응답 확장 (미구현)
+
+`GET /api/gifts`, `GET /api/gifts/:id`의 기존 필드를 유지하고 다음 필드를 추가합니다.
+
+| 필드 | 의미 |
+| --- | --- |
+| productId | 해당 선물의 상품 ID |
+| canReview | 본인 수신 + paid + used + 리뷰 없음일 때 true |
+| reviewId | 기존 리뷰 ID, 없으면 null; 숨김 리뷰도 포함 |
+
+- giftModel의 목록·상세 쿼리에 `p.id AS product_id` 추가, 컨트롤러에서 `productId` 매핑.
+- 상세 쿼리에도 `o.payment_status`를 조회하여 작성 가능 조건을 일관되게 판단.
+- `LEFT JOIN reviews r ON r.gift_id = g.id`: visible 조건을 걸지 않아 숨김 리뷰도 중복 판단에 포함.
+- 버튼 상태와 별개로 POST에서 실제 작성 권한을 다시 검증.
+- 선물함 전체 조회 방식은 유지하며 데이터 증가로 문제가 확인되면 성능 개선을 검토.
+
+### 12-5. 상품 카드·배포 경계
+
+상품 카드의 고정 `리뷰 0`은 FE 연동 전에 다음 중 하나로 결정합니다.
+① 상세 리뷰부터 연동하고 고정 문구 임시 제거 ② 상품 목록에 통계 추가.
+통계를 추가하면 리뷰를 상품별로 먼저 집계하여 찜 조인으로 건수가 중복되지 않게 합니다.
+5분 TTL 상품 캐시에 통계를 포함할 경우 최대 약 5분의 표시 지연은 초기 허용하며 리뷰 화면은 최신 조회합니다.
+
+운영 반영 순서: **#87 운영 DB·배포·검증 완료 확인 → DB 버전 확인·백업 → reviews 마이그레이션·제약 확인 → BE 배포·검증 → FE 연동**.
+문서 갱신만으로 API나 운영 DB에 변경이 적용되지는 않습니다.
