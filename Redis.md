@@ -29,6 +29,20 @@ Redis 연결 에러: ...
 
 ### 복구 방법
 
-docker compose restart be
+be 서버에 SSH 접속 후 프로젝트 디렉터리에서 아래 순서대로 진행합니다.
 
-Redis 자체가 정상 동작 중인지 먼저 확인한 뒤(docker compose ps), be만 재시작하면 됩니다.
+cd ~/wku-iksan-store-BE
+
+1) Redis 서비스가 먼저 정상(Up) 상태인지 확인
+   docker compose ps
+
+2) be 컨테이너 재시작 (컨테이너 이름이 아니라 서비스 이름 be를 사용)
+   docker compose restart be
+
+3) be가 다시 Up (healthy) 상태인지 확인
+   docker compose ps
+
+4) Redis 연결 에러 로그가 더 이상 찍히지 않는지 확인
+   docker compose logs be --tail 50
+
+주의: 1번에서 redis 서비스 자체가 아직 비정상이면, be를 재시작해도 다시 연결 실패 → 폴백 상태로 돌아갑니다. Redis가 먼저 정상화된 뒤에 be를 재시작해야 합니다.
