@@ -11,13 +11,152 @@
 # 기본 정보
 
 - **작성자**: Ethan(장원영)
-- **내용 범위**: 2026.07.20 ~ 2026.08.10
+- **내용 범위**: 2026.07.20 ~ 2026.09.12
+- **최근 현황 확인**: 2026.09.12 · GitHub PR/Issue와 develop 기준
 - **직무**: BE(Backend)
 - **참여 시점**: 기존 2팀 프로젝트 완료 이후 추가 개선 단계부터 합류
 
 ---
 
-# 작업 프로세스
+# 현재 작업 현황 · 2026.09.12
+
+> **구현·develop 머지, 로컬 검증, 최종 화면 승인, 운영 반영은 별개입니다.** 아래 완료 표시는 해당 범위의 완료이며, 운영 배포 완료를 의미하지 않습니다. 기존 상세 기록은 당시의 진행 상태를 보존했습니다.
+
+| 작업 | Ethan의 작업 범위 | 현재 상태 / 남은 부분 | 근거 |
+| --- | --- | --- | --- |
+| 리뷰 시스템 | 리뷰 API·DB, 동작하는 화면 초안, 삭제 확인 모달, 연동 검증 | 구현·develop 반영 완료. 화면 통합은 FE 협업 작업이며 운영 검증은 별도 | [BE #91](https://github.com/adapterz/wku-iksan-store-BE/pull/91), [FE #63](https://github.com/adapterz/wku-iksan-store-FE/pull/63), [FE #64](https://github.com/adapterz/wku-iksan-store-FE/pull/64) |
+| 정지 회원 리뷰 제한 | 기존 제재 API를 재사용해 리뷰 작성·수정 차단 | develop 반영 및 로컬 DB 검증 완료. 경고만 있는 회원·조회·본인 삭제는 제한 대상에서 제외 | [BE #107](https://github.com/adapterz/wku-iksan-store-BE/pull/107) |
+| 선물 도착 알림 | 조회·확인 API, DB 컬럼·마이그레이션, FE 연결 검증 | 구현·develop 반영 완료. 운영 적용 요청 전달, 실제 적용·배포 완료 확인은 별도 | [BE #106](https://github.com/adapterz/wku-iksan-store-BE/pull/106), [설계 #101](https://github.com/adapterz/wku-iksan-store-BE/issues/101) |
+| 장바구니·묶음 선물 | API·DB·재시도 처리, 사이트 스타일의 독립 샘플, FE·BE·DB 연동 검증 | BE·FE 샘플 develop 반영 완료. 기존 상품 화면의 담기/진입 동선, 최종 디자인·수량 정책은 후속 검토 | [BE #110](https://github.com/adapterz/wku-iksan-store-BE/pull/110), [FE #84](https://github.com/adapterz/wku-iksan-store-FE/pull/84), [화면 이슈 #86](https://github.com/adapterz/wku-iksan-store-FE/issues/86) |
+| 페이지 주소 공통 처리 | `.html` 없는 페이지 주소 처리와 로컬 확인 | develop 반영 완료 | [FE #70](https://github.com/adapterz/wku-iksan-store-FE/pull/70) |
+| URL 테스트 환경 보완 | 공통 화면 코드 변경에 따른 DOM·이벤트 모형 누락 보완 | develop 반영 완료. URL 검증은 유지하며 재발 시 원인을 다시 구분 | [FE #78](https://github.com/adapterz/wku-iksan-store-FE/pull/78), [FE #92](https://github.com/adapterz/wku-iksan-store-FE/pull/92) |
+| 팀원 PR 검토 | 제재·문의·탈퇴·대시보드·Redis·상품 필드와 FE 연동/캐시 검토 | 직접 구현한 기능과 구분하여 변경 경로·회귀·테스트 결과를 리뷰 코멘트로 공유 | 각 PR의 검토 코멘트 참조 |
+
+## 남은 작업과 협업 경계
+
+- **장바구니:** 실제 사이트 진입·담기 동선과 디자인·사용성 최종 검토는 [FE #86](https://github.com/adapterz/wku-iksan-store-FE/issues/86)에서 이어갑니다. 샘플 머지만으로 화면 승인이나 이슈 종료를 의미하지 않습니다.
+- **운영 반영:** Aon에게 적용 내용 확인, Bio에게 실제 운영 DB 적용을 요청합니다. Bio가 BE 서비스를 일시 중단해 진행할 예정이므로 **main 머지 전에 일정과 DB/코드 적용 순서를 공유·조율**합니다. 완료 회신 없이 운영 적용 완료로 표시하지 않습니다.
+- **탈퇴·선물 생성 동시성:** [BE #85](https://github.com/adapterz/wku-iksan-store-BE/issues/85)는 별도 미해결 과제입니다. 장바구니 영역만 구현했으며 기존 탈퇴 로직은 수정하지 않았습니다. Aon 측 보완과 범위를 맞추고, 반영 후 묶음 주문과의 경합을 다시 검증합니다.
+- **제재 정책:** 기능 구현과 별개로 경고·정지 운영 기준은 팀 논의 후 Wiki·마이페이지 안내·BE 동작을 일치시킵니다.
+- **다음 작업 후보:** 인기 검색어 집계·조회 또는 [탈퇴 거부 시 미사용 선물 개수 응답 #83](https://github.com/adapterz/wku-iksan-store-BE/issues/83). 아직 담당·범위를 확정하거나 착수한 작업은 아닙니다.
+
+---
+
+# 추가 구현 및 문제 해결 기록 · 8/11~9/12
+
+## 1. 검색·브랜드·랭킹 개선
+
+**문제**
+
+검색 결과의 관련도와 여러 단어 입력 처리, 브랜드 조회 범위, FE 브랜드 검색 상태와 진행 중 요청의 일치 여부를 보완할 필요가 있었습니다.
+
+**해결 방법 및 결과**
+
+- 상품 검색 관련도 정렬·다중 단어 검색 보완: [BE #48](https://github.com/adapterz/wku-iksan-store-BE/pull/48).
+- 브랜드용 시드 상품 보강 및 전체 브랜드 조회 제한 제거: [BE #44](https://github.com/adapterz/wku-iksan-store-BE/pull/44), [BE #80](https://github.com/adapterz/wku-iksan-store-BE/pull/80).
+- 랭킹 5분 공통 캐시 및 FE 계산 시각·브랜드 캐시 연동: [BE #51](https://github.com/adapterz/wku-iksan-store-BE/pull/51), [FE #41](https://github.com/adapterz/wku-iksan-store-FE/pull/41).
+- 브랜드 페이지·홈 진입점과 검색 상태 동기화 구현: [FE #39](https://github.com/adapterz/wku-iksan-store-FE/pull/39), [FE #42](https://github.com/adapterz/wku-iksan-store-FE/pull/42), [FE #58](https://github.com/adapterz/wku-iksan-store-FE/pull/58).
+- 위 PR은 모두 병합 완료했습니다. 운영 반영 여부와 시드 재실행 여부를 이 기록만으로 판단하지 않습니다.
+
+## 2. 세션·쿠키 처리 보완
+
+**문제 → 해결 방법**
+
+- 로그인 전후 세션 식별자 및 로그아웃 정리가 필요해 세션 재발급·쿠키 제거를 구현했습니다: [BE #64](https://github.com/adapterz/wku-iksan-store-BE/pull/64).
+- 개발용 쿠키 설정을 운영 환경에 그대로 사용하지 않도록 HTTPS 프록시·쿠키 보안 설정을 적용했습니다: [BE #70](https://github.com/adapterz/wku-iksan-store-BE/pull/70).
+- 계정 삭제 이후 세션 쿠키 제거를 보장하도록 보완했습니다: [BE #84](https://github.com/adapterz/wku-iksan-store-BE/pull/84).
+
+세 PR은 병합 완료했습니다. 다만 로그인 유지 시간 정책과 인증 상태 요청 최적화까지 전부 완료한 것은 아니며 [BE #63](https://github.com/adapterz/wku-iksan-store-BE/issues/63)에서 남은 범위를 관리합니다.
+
+## 3. 리뷰 API와 화면 연동
+
+**문제**
+
+사용 완료 선물의 리뷰 자격·중복 작성·수정/삭제 권한을 서버에서 보장하고, BE 구현 후 FE 최종 작업을 기다리지 않고 실제 화면에서 검증할 필요가 있었습니다.
+
+**해결 방법**
+
+- 리뷰 API·DB 스키마와 권한·자격 검증을 구현하고, 관리자 숨김·복구와 공개 리뷰 통계 연계를 확인했습니다: [BE #91](https://github.com/adapterz/wku-iksan-store-BE/pull/91).
+- 동작하는 리뷰 화면을 제작해 BE와 연동한 뒤 develop에 반영했습니다: [FE #63](https://github.com/adapterz/wku-iksan-store-FE/pull/63).
+- 주소가 노출되는 브라우저 기본 확인창을 사이트 내부 삭제 확인 모달로 변경했습니다: [FE #64](https://github.com/adapterz/wku-iksan-store-FE/pull/64).
+- 화면 초안은 최종 디자인 기준이나 새로 만들어달라는 참고 이미지가 아니라, 실제 기능 검증에 사용한 구현물입니다. 이후 FE 담당자가 디자인·사용성을 보완하는 방식으로 진행했습니다.
+
+**정지 회원 연동**
+
+[BE #107](https://github.com/adapterz/wku-iksan-store-BE/pull/107)에서 활성 정지 회원의 작성·수정을 `403 SUSPENDED_FROM_REVIEWS`로 차단했습니다. 경고만 있는 회원은 차단하지 않으며 조회·본인 삭제는 기존 권한대로 유지합니다.
+
+- 기존 `getActiveSuspension`을 재사용하고 SQL `NOW()` 대신 Node 시계로 만료를 판단합니다.
+- 합의한 컨트롤러 사전 확인 방식이며, 정지 등록과 리뷰 쓰기 전체를 하나의 원자적 작업으로 변경한 것은 아닙니다.
+- 당시 자동 테스트 573건, 실제 MySQL 검증 74항목 및 Node `TZ=UTC`에서 74항목 통과를 PR에 기록했습니다. 현재 모든 코드의 테스트 수를 뜻하지 않습니다.
+- 신규 마이그레이션은 없지만 운영 배포 전 기존 제재 테이블 적용 여부를 확인해야 합니다.
+
+## 4. 선물 도착 안내와 개별 열람 구분
+
+**문제**
+
+미확인 선물을 전부 확인 처리하면 안내가 열린 뒤 새로 도착한 선물까지 사용자가 보지 못한 채 처리될 수 있습니다. 또한 도착 안내를 확인한 것과 선물 내용을 개별로 읽은 것은 다릅니다.
+
+**해결 방법**
+
+- `GET /api/gifts/unnotified`에서 `{ count, giftIds }`를 반환하고 `PATCH /api/gifts/notify`는 해당 ID만 확인 처리합니다.
+- 수신자 소유권·대상 검증과 갱신을 같은 트랜잭션에서 수행하고, 부적격 ID 혼합 시 전체 거부합니다.
+- 같은 확인 요청을 재시도해도 최초 `notified_at`을 유지합니다.
+- `notified_at`은 도착 안내 확인 기록입니다. 개별 읽음·NEW 표시는 이번 구현에 포함하지 않았습니다.
+
+**검증·운영 상태**
+
+[BE #106](https://github.com/adapterz/wku-iksan-store-BE/pull/106) 구현 및 FE 모달과의 로컬 연동을 완료했습니다. 새 선물 제외·중복 확인·롤백·기존 선물 API 회귀를 검증했습니다. 운영 적용 방법은 [PR 코멘트](https://github.com/adapterz/wku-iksan-store-BE/pull/106#issuecomment-5616587718)로 공유했습니다.
+
+`db/migrate_gift_notifications.sql`의 기존 선물 초기화는 최초 적용 전용입니다. 반복 실행하면 새 알림까지 안내 대상에서 빠질 수 있으므로 실제 적용 이력을 먼저 확인합니다. 요청 전달과 실제 운영 적용 완료는 구분합니다.
+
+## 5. 장바구니·묶음 선물 구현
+
+**문제 → 해결 방법**
+
+| 문제 | 적용한 해결 방법 |
+| --- | --- |
+| 여러 상품 중 일부 교환권만 생성되는 부분 성공 | 묶음 주문·개별 주문·교환권 발급·선택 장바구니 삭제를 한 트랜잭션으로 처리 |
+| 응답을 못 받아 재시도했을 때 주문 중복 생성 | 동일 요청 키·본문은 기존 결과 반환, 같은 키의 다른 본문은 충돌 처리 |
+| 담은 이후 가격·판매 상태·수량이 변경됨 | 회원·장바구니·상품 잠금 및 최신 값 검증 후 주문 처리 |
+| 숨김·단종 상품을 주문할 수 있음 | 장바구니에는 상태를 표시하되 주문은 차단 |
+| 계정 전환 후 이전 계정 화면·요청이 섞임 | 계정 전환·로그인 만료 상황의 화면 상태와 요청 흐름을 보완하고 연동 검증 |
+| 기존 선물 기능과 묶음 선물의 호환 | 묶음 주문과 개별 교환권을 구분하고 기존 조회·사용·리뷰 흐름 유지 |
+
+예: 커피 2개와 빵 1개를 한 번에 보내면 묶음 주문은 1건, 개별 주문·교환권은 3건입니다. 선택하지 않은 상품은 장바구니에 남습니다. 실제 PG 결제가 없는 데모이며 보낸 선물 전용 목록·배송·취소·환불은 이번 범위가 아닙니다.
+
+**반영 및 검증**
+
+- [BE #110](https://github.com/adapterz/wku-iksan-store-BE/pull/110)과 [FE #84](https://github.com/adapterz/wku-iksan-store-FE/pull/84) 병합 완료.
+- 9/12 최신 develop 조합의 로컬 기록: FE 자동 테스트 55건, BE 642건, 장바구니 DB 검사 54항목, 브라우저 연동 15개 시나리오 통과. 이번 Wiki 수정 중 테스트를 재실행한 것은 아닙니다.
+- 담기·변경·삭제·묶음 선물·완료 결과 복원과 기존 선물 기능 연계, 가격 변경 차단·재시도·계정 전환·로그인 만료를 확인했습니다. 확인한 범위에서 신규 오류는 발견하지 못했습니다.
+- 상품당 10개·30종 보관·주문당 교환권 50개는 구현 초안이며 확정 판매 정책이 아닙니다. [FE #86](https://github.com/adapterz/wku-iksan-store-FE/issues/86)에서 다른 서비스 사례와 함께 후속 검토합니다.
+
+**운영 반영 주의**
+
+`db/migrate_cart_items.sql` → `db/migrate_order_groups.sql` → `db/migrate_gift_barcode_unique.sql`의 적용 이력·기존 데이터·중복 바코드를 확인해야 합니다. 단건 주문도 추가 컬럼을 사용하므로 필요한 DB 변경 없이 코드만 배포하지 않습니다. 운영에서 `schema.sql`·`seed.sql`을 재실행하지 않으며, 실제 적용은 Bio와 별도로 조율합니다.
+
+세부 문서: [구현·API·운영 안내](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/CART_ORDER_GROUPS.md), [검증 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/CART_VERIFICATION.md), [설계 #94](https://github.com/adapterz/wku-iksan-store-BE/issues/94).
+
+## 6. 공통 주소 처리와 반복된 테스트 환경 오류
+
+**문제 → 해결 방법**
+
+- `.html` 없는 주소를 공통 처리하도록 [FE #70](https://github.com/adapterz/wku-iksan-store-FE/pull/70)을 구현했습니다. 상품 ID 등 조회에 필요한 쿼리 정보는 유지합니다.
+- 여러 PR 검토 중 URL 테스트가 공통 화면 코드도 실행하면서, 테스트용 DOM·`window` 모형에 없는 기능 때문에 실패했습니다. 이것만으로 실제 사이트의 주소 처리 오류라고 판단하지 않았습니다.
+- [FE #78](https://github.com/adapterz/wku-iksan-store-FE/pull/78), [FE #92](https://github.com/adapterz/wku-iksan-store-FE/pull/92)에서 필요한 모형을 보완했습니다. URL 검증을 삭제하거나 실제 찜 이벤트 기능을 제거하지 않았습니다.
+- 현재는 별도 운영 JS 파일로 분리하지 않았습니다. 재발 시 구버전 브랜치인지, 새로운 공통 코드 의존성인지 먼저 확인하고 테스트 실행 범위나 파일 분리 필요성을 팀에 설명한 뒤 판단합니다.
+
+## 7. 팀원 구현에 대한 리뷰와 회귀 검증
+
+직접 작성한 기능과 팀원이 구현한 기능의 리뷰를 구분합니다. 제재·문의·계정 삭제·대시보드·Redis·관리자 상품 정보 및 FE 화면 연동 PR을 검토하며 입력 오류, 동시 요청, 재시도, 테스트 의존성, 캐시 갱신 등 간접 경로도 확인했습니다.
+
+최근 [FE #90](https://github.com/adapterz/wku-iksan-store-FE/pull/90)에서는 찜 변경 후 카드 표시뿐 아니라 메모리·저장소 캐시와 중복 카드 요청도 검토했습니다. 보완 후 페이지 재이동·새로고침·실패 재시도 동작을 확인했습니다. 이 검증은 브라우저와 모의 API를 사용한 범위이며 실제 운영 DB 검증과 구분합니다.
+
+---
+
+# 기존 작업 프로세스 · 7/20~8/10
+
+> 아래는 당시 작성한 상세 기록입니다. '아직 구현 전' 등의 표현은 당시 상태이며, 현재 진행 상태는 상단 현황과 이후 PR을 기준으로 확인합니다.
 
 ## 1. FE·BE 분리 저장소 구조 파악
 
