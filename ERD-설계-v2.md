@@ -9,7 +9,7 @@
 
 ---
 
-## 1. 전체 구조 개요
+## 1. 전체 구조 개요 (변경)
 
 | 테이블 | 설명 | 관계 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 
 ---
 
-## 2. users 테이블
+## 2. users 테이블 (변경)
 
 ```sql
 CREATE TABLE users (
@@ -53,7 +53,7 @@ CREATE TABLE users (
 
 ---
 
-## 3. categories 테이블 (원본과 동일)
+## 3. categories 테이블 (유지)
 
 ```sql
 CREATE TABLE categories (
@@ -69,7 +69,7 @@ CREATE TABLE categories (
 
 ---
 
-## 4. products 테이블
+## 4. products 테이블 (변경)
 
 ```sql
 CREATE TABLE products (
@@ -100,7 +100,7 @@ CREATE INDEX idx_products_brand ON products (brand);
 
 ---
 
-## 5. wishlists 테이블 (원본과 동일)
+## 5. wishlists 테이블 (유지)
 
 ```sql
 CREATE TABLE wishlists (
@@ -117,7 +117,7 @@ CREATE TABLE wishlists (
 
 ---
 
-## 6. cart_items 테이블 (신규 — 이슈 #94)
+## 6. cart_items 테이블 (추가 — 이슈 #94)
 
 ```sql
 CREATE TABLE cart_items (
@@ -142,7 +142,7 @@ CREATE TABLE cart_items (
 
 ---
 
-## 7. order_groups 테이블 (신규 — 이슈 #94, #125)
+## 7. order_groups 테이블 (추가 — 이슈 #94, #125)
 
 ```sql
 CREATE TABLE order_groups (
@@ -173,7 +173,7 @@ CREATE TABLE order_groups (
 
 ---
 
-## 8. orders 테이블
+## 8. orders 테이블 (변경)
 
 ```sql
 CREATE TABLE orders (
@@ -207,7 +207,7 @@ CREATE TABLE orders (
 
 ---
 
-## 9. gifts 테이블
+## 9. gifts 테이블 (변경)
 
 ```sql
 CREATE TABLE gifts (
@@ -231,7 +231,7 @@ CREATE TABLE gifts (
 
 ---
 
-## 10. reviews 테이블 — 구현 완료 (원본에서 "구현 예정"이던 10장을 실제 반영으로 갱신)
+## 10. reviews 테이블 (변경 — "구현 예정" → 구현 완료로 갱신)
 
 ```sql
 CREATE TABLE reviews (
@@ -273,7 +273,7 @@ CREATE INDEX idx_reviews_user_created
 
 ---
 
-## 11. reports 테이블 (신규 — 이슈 #90 6절)
+## 11. reports 테이블 (추가 — 이슈 #90 6절)
 
 ```sql
 CREATE TABLE reports (
@@ -305,7 +305,7 @@ CREATE INDEX idx_reports_status_created
 
 ---
 
-## 12. inquiries 테이블 (신규 — 이슈 #90 8절)
+## 12. inquiries 테이블 (추가 — 이슈 #90 8절)
 
 ```sql
 CREATE TABLE inquiries (
@@ -337,7 +337,7 @@ CREATE INDEX idx_inquiries_user_created
 
 ---
 
-## 13. user_sanctions 테이블 (신규 — 이슈 #90 7절)
+## 13. user_sanctions 테이블 (추가 — 이슈 #90 7절)
 
 ```sql
 CREATE TABLE user_sanctions (
@@ -369,7 +369,7 @@ CREATE INDEX idx_sanctions_user_created
 
 ---
 
-## 14. search_logs / blocked_keywords 테이블 (신규 — 이슈 #136)
+## 14. search_logs / blocked_keywords 테이블 (추가 — 이슈 #136)
 
 ```sql
 CREATE TABLE search_logs (
@@ -403,7 +403,7 @@ CREATE TABLE blocked_keywords (
 
 ---
 
-## 15. 관계 요약 (ERD 텍스트 표현, 전체 갱신)
+## 15. 관계 요약 (변경 — ERD 텍스트 표현 전체 갱신)
 
 ```
 users (0..1) ──< (N) orders
@@ -433,7 +433,7 @@ search_logs, blocked_keywords: 다른 테이블과 FK 없음
 
 ---
 
-## 16. 마이그레이션 파일 종합 (기존 DB에 순서대로 적용)
+## 16. 마이그레이션 파일 종합 (추가)
 
 | 파일 | 관련 기능 |
 | --- | --- |
@@ -458,6 +458,6 @@ search_logs, blocked_keywords: 다른 테이블과 FK 없음
 
 ---
 
-## 17. 참고
+## 17. 참고 (추가)
 
 전체 CREATE문 원본: [db/schema.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/schema.sql). 서술형 최신 문서(테이블별 근거·PR 링크 포함): [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md).
