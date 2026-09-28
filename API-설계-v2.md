@@ -5,6 +5,7 @@
 > 1~11장은 기존 `API-설계` 내용을 그대로 유지하되 실제 코드와 달라진 부분만 갱신했습니다. 12장부터는 원본에 아예 없던 신규 기능입니다.
 
 **개정 이력**
+- 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — 15장 관리자 신고 응답에 `authorId` 필드·작성자 삭제 시 `null` 가능성 명시, 17-2장 알림함(`unnotified`/`notify`)이 `warning`만 대상임을 명시, 18장 검색 로그 설명을 "식별자만 해시, 검색어는 원문 저장"으로 정정, 본문 장 번호 참조(18/19/20장) 정정. 문의 캐시 차단 누락은 코드 수정(PR #141)으로 해결.
 - 2026-09-26: 관리자 페이지(8종 컨트롤러), 장바구니·묶음주문·즉시구매, 신고, 문의하기, 회원 제재, 선물 도착 알림, 인기 검색어·검색 로그, API 반복 요청 제한, 세션 무효화(비밀번호 변경 시 재로그인)를 신규 반영. 12장 리뷰 API를 "구현 예정"에서 "구현 완료"로 갱신.
 - (이전 이력은 원본 [API 설계](API-설계) 참고)
 
@@ -17,15 +18,15 @@
 - 페이지네이션: 리뷰/신고/문의/제재처럼 계속 늘어나는 목록은 공통으로 `page`(기본 1)/`limit`(기본 10, 최대 50) 쿼리를 사용하고 `meta:{page,limit,totalCount,totalPages}`를 반환합니다.
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 - 개인화된 응답(내 리뷰·선물·제재·문의·장바구니 등)은 `Cache-Control: private, no-store`를 붙여 브라우저·중간 캐시에 남기지 않습니다(`middlewares/reviewCache`).
-- 주요 쓰기 API에는 `express-rate-limit` 기반 반복 요청 제한이 걸려 있습니다(20장).
+- 주요 쓰기 API에는 `express-rate-limit` 기반 반복 요청 제한이 걸려 있습니다(19장).
 ---
 
 ## 1. 인증 (변경)
 
 내용은 원본과 동일합니다 (회원가입/로그인/로그아웃/세션 확인). 다만 로그인·비밀번호 변경에는 다음이 추가됐습니다.
 
-- **로그인 반복 요청 제한**: IP당 15분에 `RATE_LIMIT_LOGIN_MAX`(기본 100)회. 초과 시 `429 TOO_MANY_REQUESTS` (20장 참고).
-- **세션 버전 관리(#122)**: 로그인 성공 시 서버 세션에 `authVersion`(회원의 `users.auth_version` 스냅샷)을 저장합니다. 비밀번호 변경 시 이 버전이 올라가며, 이후 다른 기기의 기존 세션은 다음 보호 API 요청에서 `401 UNAUTHORIZED`로 거부됩니다(21장 세션 무효화 참고).
+- **로그인 반복 요청 제한**: IP당 15분에 `RATE_LIMIT_LOGIN_MAX`(기본 100)회. 초과 시 `429 TOO_MANY_REQUESTS` (19장 참고).
+- **세션 버전 관리(#122)**: 로그인 성공 시 서버 세션에 `authVersion`(회원의 `users.auth_version` 스냅샷)을 저장합니다. 비밀번호 변경 시 이 버전이 올라가며, 이후 다른 기기의 기존 세션은 다음 보호 API 요청에서 `401 UNAUTHORIZED`로 거부됩니다(20장 세션 무효화 참고).
 
 기존 표(요청/응답 코드)는 [API 설계 1장](API-설계#1-인증)을 그대로 참고하세요.
 
@@ -40,7 +41,7 @@
 | --- | --- | --- | --- |
 | PATCH | `/api/users/me/nickname` | `nickname` | 인증 필요. 비밀번호 재확인 없이 세션만으로 변경 |
 | PATCH | `/api/users/me/email` | `email, password` | 인증 필요. 비밀번호 재확인 필요 |
-| PATCH | `/api/users/me/password` | `currentPassword, newPassword` | 인증 필요. 성공 시 **현재 세션 포함 모든 기존 로그인 무효화**(21장) |
+| PATCH | `/api/users/me/password` | `currentPassword, newPassword` | 인증 필요. 성공 시 **현재 세션 포함 모든 기존 로그인 무효화**(20장) |
 | DELETE | `/api/users/me` | `password` | 인증 필요. 계정 하드 삭제(아래 조건 참고) |
 
 - `PATCH /me/email`: 새 이메일이 **본인의 현재 이메일과 같으면** `409 EMAIL_SAME_AS_CURRENT`, 타인이 쓰는 이메일이면 `409 EMAIL_ALREADY_EXISTS` (#139).
@@ -60,7 +61,7 @@
 
 - 응답 `data` 배열의 각 상품에 **`wishlistCount`**(찜 개수)가 추가됐습니다.
 - 목록 조회 결과는 **Redis에 조합별로 5분(`PRODUCT_LIST_CACHE_TTL_SECONDS`) 캐시**됩니다. Redis 장애 시에는 캐시를 건너뛰고 DB로 폴백합니다. 관리자가 상품/카테고리를 생성·수정·상태변경하면 해당 캐시를 즉시 무효화합니다.
-- `keyword`가 있는 요청은(빈 검색 제외) **비식별 검색 로그**로 기록됩니다 → 19장 참고. 요청 처리 자체를 막지 않는 fire-and-forget이며 실패해도 응답에 영향 없습니다.
+- `keyword`가 있는 요청은(빈 검색 제외) **검색 로그**로 기록됩니다 → 18장 참고. 요청 처리 자체를 막지 않는 fire-and-forget이며 실패해도 응답에 영향 없습니다.
 - `keyword`가 있을 때만 **회원/IP별 10분에 `RATE_LIMIT_PRODUCT_SEARCH_MAX`(기본 60)회** 반복 요청 제한이 적용됩니다(닉네임 검색과 별개 카운터, #136).
 
 ### 3-2. 상품 상세 조회 (유지)
@@ -136,7 +137,7 @@
 
 - 서버가 5분간 캐시하며(`resetPopularKeywordsCache`로 테스트에서만 초기화), `meta.computedAt`은 계산 시각입니다.
 - 최근 7일 검색 로그 중 **서로 다른 클라이언트가 3명 이상 검색한 단어만** 노출합니다(한 명만 검색한 개인정보성 단어 노출 방지). `blocked_keywords`에 등록된 정규화 키워드는 집계에서 제외합니다.
-- 상세 알고리즘·차단어 운영은 19장 참고.
+- 상세 알고리즘·차단어 운영은 18장 참고.
 
 ---
 
@@ -374,6 +375,7 @@
 - `status='actioned'`로 처리하면 **신고된 리뷰를 자동으로 `hidden` 처리**(한 트랜잭션). 리뷰가 이미 삭제된 경우엔 신고 처리만 계속 진행.
 - 회원별 10분 `RATE_LIMIT_REPORT_MAX`(기본 60)회 반복 요청 제한(리뷰 ID와 무관하게 합산).
 - 신고자·리뷰 삭제/탈퇴 시 `reports.review_id`/`reporter_id`는 SET NULL(스냅샷은 유지).
+- 관리자 목록 응답(`GET /api/admin/reports`)의 필드: `reportId`, `reviewId`, `reporterId`, **`authorId`**, `reviewContentSnapshot`, `reviewRatingSnapshot`, `reason`, `status`, `createdAt`. **`reporterId`(신고자)와 `authorId`(제재 대상이 될 리뷰 작성자)는 다른 값**이므로 FE는 제재 화면 연결 시 `authorId`를 사용해야 합니다. `authorId`는 리뷰가 남아있으면 현재 작성자(`reviews.user_id`), 리뷰가 삭제됐으면 신고 접수 시점 스냅샷(`review_author_id_snapshot`)으로 대체되며, **작성자 계정까지 탈퇴한 경우엔 FK `ON DELETE SET NULL`에 따라 `authorId`가 `null`**로 내려갈 수 있습니다.
 
 ---
 
@@ -419,6 +421,8 @@
 | GET | `/api/users/me/sanctions/unnotified` | 200 SANCTION_UNNOTIFIED_SUCCESS — `{count, sanctionIds}`, 최초 로그인 후 토스트 표시 판단용, 조회 자체는 확인 시각을 바꾸지 않음 |
 | PATCH | `/api/users/me/sanctions/notify` | `{sanctionIds:[...]}` → 200 SANCTION_NOTIFY_SUCCESS — 토스트 확인 처리 |
 
+**`unnotified`/`notify`는 `type='warning'`인 건만 대상입니다** — 정지(`suspension`)는 이 두 API로 조회·확인되지 않으며(위 `me/sanctions` 목록 조회만 경고·정지 전체를 다룹니다), 해제(`lifted`)된 경고도 `notified_at`이 비어 있으면 계속 미확인 대상에 포함됩니다. `notify` 요청에 정지 ID를 섞어 보내면 다른 유효하지 않은 ID와 마찬가지로 `404 SANCTION_NOTIFICATION_TARGET_NOT_FOUND`로 전체 거부됩니다.
+
 `notify`의 `count`는 신규 갱신 건수가 아니라 **확인 완료된 요청 대상 수**(동일 재시도에도 같은 응답). 유효하지 않은 ID가 섞이면 `404 SANCTION_NOTIFICATION_TARGET_NOT_FOUND`.
 
 - `status`: `active`/`lifted`. 정지의 자연 만료는 상태를 바꾸지 않고 **조회 시점에 `ends_at`으로 판단**합니다.
@@ -430,7 +434,7 @@
 
 API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보관 정책을 정리합니다.
 
-- 검색은 `search_logs`에 **비식별 정보만** 기록됩니다: `keyword`(원문, 노출용), `normalized_keyword`(trim+공백정리+소문자, 집계용), `result_count`, `client_hash`(로그인 회원은 `user_id` 기반, 비회원은 `IP+User-Agent` 기반 SHA-256 해시 — 원본 IP/식별자는 저장하지 않음).
+- 검색은 `search_logs`에 기록됩니다: `keyword`(**검색어 원문**, 노출용), `normalized_keyword`(trim+공백정리+소문자, 집계용), `result_count`, `client_hash`(**사용자 식별자는 해시 처리** — 로그인 회원은 `user_id` 기반, 비회원은 `IP+User-Agent` 기반 SHA-256 해시로 원본 IP/식별자는 저장하지 않음). 식별자만 비식별화되며, 검색어 자체는 원문 그대로 저장되므로 사용자가 검색창에 개인정보를 입력하면 그 내용이 그대로 남을 수 있습니다.
 - 해시 salt는 `SEARCH_LOG_HASH_SALT` 환경변수. 운영에서 값이 없으면 서버가 시작을 거부합니다(`SESSION_SECRET`과 동일한 안전장치).
 - **14일 보관**: 단일 BE 프로세스 내 `setInterval`로 하루 주기 삭제(전용 cron 인프라 없음). 집계 기간(7일)보다 여유를 둔 값.
 - `blocked_keywords`: 관리자가 노출을 막고 싶은 정규화 키워드를 등록해두면 인기 검색어 집계에서 제외됩니다(현재 등록/조회 API는 없고 테이블만 존재 — 필요 시 직접 등록).

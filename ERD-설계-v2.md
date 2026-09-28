@@ -4,6 +4,7 @@
 > 기준: 현재 리포지토리 [db/schema.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/schema.sql) (원본 `ERD-설계`가 다루던 `4c58115` 이후 133개 커밋 반영). 리포에는 이미 [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md)라는 항상 최신 상태인 스키마 문서가 있어, 이 문서는 그 내용을 위키 형식(표+CREATE문)으로 옮기고 원본 위키의 1~9장 서술과 통합한 버전입니다.
 
 **개정 이력**
+- 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — `reports.review_author_id_snapshot`(+FK), `user_sanctions.notified_at`(+`idx_sanctions_type_status`), `cart_items` CHECK 제약(`chk_cart_quantity`, `chk_cart_version`) 본문 누락 보완.
 - 2026-09-26: `cart_items`, `order_groups`, `reviews`(구현 완료로 전환), `reports`, `inquiries`, `user_sanctions`, `search_logs`, `blocked_keywords` 8개 테이블 신규 반영. `users`(auth_version, role), `products`(status), `orders`(order_group_id 등 스냅샷 컬럼), `gifts`(notified_at, barcode UNIQUE) 컬럼 변경 반영.
 - (이전 이력은 원본 [ERD 설계](ERD-설계) 참고)
 
@@ -130,13 +131,15 @@ CREATE TABLE cart_items (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     CONSTRAINT uq_cart_user_product UNIQUE (user_id, product_id),
+    CONSTRAINT chk_cart_quantity CHECK (quantity BETWEEN 1 AND 10),
+    CONSTRAINT chk_cart_version CHECK (version > 0),
     CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_cart_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 ```
 
 - `(user_id, product_id)` UNIQUE — 같은 상품은 한 행의 수량으로 합칩니다.
-- `quantity`: 애플리케이션에서 1~10(`constants/cart.js`)으로 제한. `version`: 낙관적 잠금(수정 시 클라이언트가 조회했던 버전과 일치해야 반영, 불일치 시 `409 CART_CHANGED`).
+- `quantity`: 1~10 제한. 애플리케이션(`constants/cart.js`)과 **DB `CHECK` 제약(`chk_cart_quantity`) 이중으로 적용** — 우회 경로로도 허용 범위 밖 값이 저장되지 않음. `version`: 낙관적 잠금(수정 시 클라이언트가 조회했던 버전과 일치해야 반영, 불일치 시 `409 CART_CHANGED`)이며 `chk_cart_version`으로 양수만 허용.
 - 회원·상품 삭제 시 CASCADE.
 - 마이그레이션: [migrate_cart_items.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_cart_items.sql).
 
@@ -277,20 +280,23 @@ CREATE INDEX idx_reviews_user_created
 
 ```sql
 CREATE TABLE reports (
-    id                       BIGINT AUTO_INCREMENT PRIMARY KEY,
-    review_id                BIGINT,
-    reporter_id              BIGINT,
-    review_content_snapshot  VARCHAR(1000) NOT NULL,
-    review_rating_snapshot   TINYINT NOT NULL,
-    reason                   VARCHAR(500) NOT NULL,
-    status                   VARCHAR(20) NOT NULL DEFAULT 'pending',
-    created_at               DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id                         BIGINT AUTO_INCREMENT PRIMARY KEY,
+    review_id                  BIGINT,
+    reporter_id                BIGINT,
+    review_author_id_snapshot  BIGINT,
+    review_content_snapshot    VARCHAR(1000) NOT NULL,
+    review_rating_snapshot     TINYINT NOT NULL,
+    reason                     VARCHAR(500) NOT NULL,
+    status                     VARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT uq_reports_review_reporter UNIQUE (review_id, reporter_id),
     CONSTRAINT fk_reports_review
         FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE SET NULL,
     CONSTRAINT fk_reports_reporter
-        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE SET NULL
+        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_reports_author_snapshot
+        FOREIGN KEY (review_author_id_snapshot) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE INDEX idx_reports_status_created
@@ -299,6 +305,7 @@ CREATE INDEX idx_reports_status_created
 
 - 신고 대상은 초기에는 리뷰만 지원(사용자·상품 신고는 범위 밖).
 - `review_id`/`reporter_id`는 CASCADE가 아닌 **SET NULL** — 신고 처리 전에 리뷰가 삭제되거나 신고자가 탈퇴해도, 스냅샷(`review_content_snapshot`, `review_rating_snapshot`)이 남아 관리자가 계속 조치 가능.
+- `review_author_id_snapshot`: 리뷰가 삭제된 뒤에도 관리자가 제재 화면에서 **작성자를 계속 연결**할 수 있도록 신고 접수 시점의 작성자 ID를 별도로 저장(`fk_reports_author_snapshot`, `ON DELETE SET NULL`). 작성자 계정까지 삭제되면 이 값도 NULL이 되어 연결이 끊김.
 - 동일 회원의 동일 리뷰 중복 신고는 `UNIQUE(review_id, reporter_id)`로 금지.
 - `status`: `pending`/`dismissed`/`actioned`. `reviews`와 달리 **CHECK 제약 없이 애플리케이션 검증**으로만 통제.
 - 마이그레이션: [migrate_reports.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_reports.sql).
@@ -348,6 +355,7 @@ CREATE TABLE user_sanctions (
     issued_by       BIGINT,
     ends_at         DATETIME,
     status          VARCHAR(20) NOT NULL DEFAULT 'active',
+    notified_at     DATETIME NULL,
     created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_sanctions_user
@@ -358,11 +366,16 @@ CREATE TABLE user_sanctions (
 
 CREATE INDEX idx_sanctions_user_created
     ON user_sanctions (user_id, created_at, id);
+
+CREATE INDEX idx_sanctions_type_status
+    ON user_sanctions (type, status);
 ```
 
 - `type`: `warning`(경고, `ends_at` NULL) / `suspension`(정지, `ends_at` 필수).
 - 경고가 이미 1건 이상 있는 유저에게 또 경고를 시도하면 애플리케이션 레벨에서 거부(자동 격상 없음, 관리자가 명시적으로 `suspension`을 다시 요청해야 함).
 - `status`: `active`/`lifted`. **정지의 자연 만료는 상태를 바꾸지 않고, 조회 시점에 `ends_at`으로 판단**(SQL `NOW()` 대신 Node 시계로 비교 — DB/서버 타임존 오차 방지).
+- `notified_at`: 알림함(이슈 #97) 미확인 경고 판단용. **대상은 `type='warning'`뿐** — 정지는 별도 알림 흐름이 없고, `status='lifted'`로 해제된 경고도 `notified_at`이 NULL이면 계속 미확인 알림 대상에 포함됨(17-2장 참고).
+- `idx_sanctions_type_status`는 관리자 대시보드의 활성 정지 조회(`type='suspension' AND status='active'`)를 지원.
 - `user_id`는 CASCADE(유저 삭제 시 제재 기록도 함께 삭제 — 단, `DELETE /api/users/me`가 활성 정지 중엔 삭제 자체를 막으므로 실제로는 `lifted`/만료된 기록만 CASCADE로 사라짐), `issued_by`는 SET NULL(제재를 내린 관리자가 나중에 탈퇴해도 제재 기록은 유지).
 - CHECK 제약은 `reviews`에만 우선 적용하기로 했으므로 여기서는 걸지 않음.
 - 마이그레이션: [migrate_user_sanctions.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_user_sanctions.sql), [migrate_sanction_notification.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_sanction_notification.sql)(알림함 관련 보강).
