@@ -16,7 +16,18 @@
 - **직무**: BE(Backend)
 - **참여 시점**: 기존 2팀 프로젝트 완료 이후 추가 개선 단계부터 합류
 
+## 문서 안내
+
+- [현재 작업 현황·남은 작업](#current-status)
+- [최근 구현·문제 해결 기록 — 9/13~10/1](#recent-work)
+- [이전 구현 기록 — 8/11~9/12](#previous-work)
+- [초기 작업 과정·회고 — 7/20~8/10](#initial-work)
+
+최근 작업은 바로 확인할 수 있으며, 이전 상세 기록은 각 구간의 **펼쳐보기**를 누르면 볼 수 있습니다. 과거 기록의 진행 상태는 당시 기준입니다.
+
 ---
+
+<a name="current-status"></a>
 
 # 현재 작업 현황 · 2026.10.01
 
@@ -46,6 +57,8 @@
 - **정책·후속 제안:** 요청 제한 확대와 오류 안내 체계 등은 [#121](https://github.com/adapterz/wku-iksan-store-BE/issues/121)에서 관리합니다. 팀 제안·다른 담당자의 구현을 Ethan의 완료 작업으로 기록하지 않습니다.
 
 ---
+
+<a name="recent-work"></a>
 
 # 최근 구현 및 문제 해결 기록 · 9/13~10/1
 
@@ -163,7 +176,16 @@ BE의 권한·계산이 정상이어도 화면에 이전 정보나 잘못된 기
 - **#138 — 무엇을 고쳐야 하는지:** 검증에서 발견한 보완점을 중복 없이 모으고 담당·범위·수정 방향을 정리했습니다. 10/1에는 1~9번 체크리스트를 추가해 구현 완료와 검토/실제 환경 확인 대기를 구분했습니다. 6번은 BE 응답 보완 후 FE 확인, 7번만 Bio에게 요청할 FE 구현으로 정정했습니다.
 - **#132 — DB 적용 준비:** 흩어진 마이그레이션 목록·주의사항과 담당자 확인을 연결했습니다. 문서 정리와 Bio의 실제 운영 적용은 별개로 기록하며, 일회성 선물 알림 백필을 무심코 재실행하지 않도록 했습니다.
 - **API·ERD v2 대조:** Aon 작성 문서를 코드와 대조해 누락·오해 가능 표현을 피드백하고 수정본을 재확인했습니다. 문의 응답 캐시 차단 [BE #141](https://github.com/adapterz/wku-iksan-store-BE/pull/141)은 Aon 구현이며 Ethan은 검토를 수행했습니다.
-- **배치 주문·화면 PR 교차검증:** [BE #133](https://github.com/adapterz/wku-iksan-store-BE/pull/133)의 ID 연결·롤백·DB 설정 전제를 검토하고 로컬 배치 주문 회귀 결과를 #126에 남겼습니다. 관리자 화면·이미지 예외 처리·검색·배너 PR도 검토했지만 해당 기능 전체를 직접 구현한 것으로 기록하지 않습니다.
+- **팀원 PR 교차검증:** 관리자 화면·이미지 예외 처리·검색·배너 PR의 변경 경로와 회귀 가능성을 검토했습니다. 아래 직접 수정한 부분과 단순 검토를 구분하며, 팀원 기능 전체를 Ethan이 구현한 것으로 기록하지 않습니다.
+
+### 팀원 PR에서 직접 이어서 보완한 범위
+
+| PR | Ethan이 직접 수정한 내용 | 기여 범위·근거 |
+| --- | --- | --- |
+| [FE #99 — 장바구니·주문 화면](https://github.com/adapterz/wku-iksan-store-FE/pull/99) | 주문 계정 검증·결과 복원·담기 재확인, 장바구니 주문 재확인과 UI 회귀 보완 및 관련 테스트 | Miku의 기본 구현을 이어받아 보완한 작업. [첫 보완 커밋](https://github.com/adapterz/wku-iksan-store-FE/commit/7bd667976cd72eca046555b07693cdde4692598f) · [추가 보완 커밋](https://github.com/adapterz/wku-iksan-store-FE/commit/3762f34adf995169df8c0da5d1999b9a37c2f637) |
+| [BE #133 — 배치 주문 처리](https://github.com/adapterz/wku-iksan-store-BE/pull/133) | 변경된 배치 처리에 맞춰 실제 DB 검증 스크립트 `scripts/test-direct-orders-db.js` 보완 | 배치 처리 제품 코드는 Aon 구현. Ethan은 ID 연결·롤백·DB 설정 전제를 검토하고 **DB 테스트 코드 보완**을 직접 수행. [보완 커밋](https://github.com/adapterz/wku-iksan-store-BE/commit/1a30a130da27265faa6f0d9ed883ea3c56ce2e18) |
+
+이후 로컬 FE·BE 연동 및 배치 주문 회귀 결과는 #126에 기록했습니다. 커밋 수정 이력과 당시 검증 결과를 연결하되, 운영 성능 개선 수치나 전체 기능의 단독 구현 실적으로 확대하지 않습니다.
 
 관련 문서: [통합 QA #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [버그 모음 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) · [마이그레이션 #132](https://github.com/adapterz/wku-iksan-store-BE/issues/132) · [API 설계 v2](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계-v2) · [ERD 설계 v2](https://github.com/adapterz/wku-iksan-store-BE/wiki/ERD-설계-v2)
 
@@ -176,9 +198,14 @@ BE의 권한·계산이 정상이어도 화면에 이전 정보나 잘못된 기
 
 ---
 
+<a name="previous-work"></a>
+
 # 추가 구현 및 문제 해결 기록 · 8/11~9/12
 
 > **아래는 9/12 당시 기록입니다.** 운영 적용 대기·후속 작업 등의 표현은 당시 상태를 보존한 것이며, 현재 상태는 상단 현황과 9/13~10/1 기록을 우선합니다.
+
+<details>
+<summary>8/11~9/12 상세 기록 펼쳐보기 — 검색·세션·리뷰·선물 알림·장바구니</summary>
 
 ## 1. 검색·브랜드·랭킹 개선
 
@@ -290,9 +317,16 @@ BE의 권한·계산이 정상이어도 화면에 이전 정보나 잘못된 기
 
 ---
 
+</details>
+
+<a name="initial-work"></a>
+
 # 기존 작업 프로세스 · 7/20~8/10
 
 > 아래는 당시 작성한 상세 기록입니다. '아직 구현 전' 등의 표현은 당시 상태이며, 현재 진행 상태는 상단 현황과 이후 PR을 기준으로 확인합니다.
+
+<details>
+<summary>7/20~8/10 상세 기록 펼쳐보기 — 초기 구현·문제 해결·회고·주의사항</summary>
 
 ## 1. FE·BE 분리 저장소 구조 파악
 
@@ -636,7 +670,9 @@ BE의 권한·계산이 정상이어도 화면에 이전 정보나 잘못된 기
 
 > **관련 문서·PR**
 >
-> [API 재설계 초안](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-%EC%9E%AC%EC%84%A4%EA%B3%84-%EC%B4%88%EC%95%88)
+> [당시 API 설계 기록 — 현재 보존된 문서](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계)
+>
+> 당시 사용한 'API 재설계 초안' 주소는 현재 남아 있지 않아 보존된 API 설계 문서로 연결합니다. 최신 명세는 [API 설계 v2](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계-v2)를 참고합니다.
 >
 > [BE PR #10 - 이메일 검증 순서를 정책 문서와 일치](https://github.com/adapterz/wku-iksan-store-BE/pull/10)
 
@@ -1137,3 +1173,4 @@ FE와 BE가 서로 다른 서버와 포트로 분리되었지만, FE는 기존�
 - FE 상품 데이터에 사용자별 `isWished` 상태를 함께 캐시하지 않고 찜 목록 API를 별도로 사용합니다.
 - 검색어를 SQL에 직접 연결하지 않으며, 파라미터 바인딩과 LIKE 특수문자 이스케이프를 함께 적용합니다.
 
+</details>
