@@ -5,6 +5,7 @@
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)
   - [BE-Aon](BE-Aon)
+  - [BE-Aon-v2](BE-Aon-v2) (M4~M5 보강 사본)
   - [BE-Ethan](BE-Ethan)
 - [Cloud](Cloud)
 - [Cloud2](Cloud2)
