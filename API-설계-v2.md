@@ -5,6 +5,7 @@
 > 1~11장은 기존 `API-설계` 내용을 그대로 유지하되 실제 코드와 달라진 부분만 갱신했습니다. 12장부터는 원본에 아예 없던 신규 기능입니다.
 
 **개정 이력**
+- 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) 기준으로 7장에 미사용 교환권 취소와 조회·사용·알림 변경을 반영했습니다. 이 변경은 `develop` 기준이며 운영 배포 여부와는 별개입니다.
 - 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — 15장 관리자 신고 응답에 `authorId` 필드·작성자 삭제 시 `null` 가능성 명시, 17-2장 알림함(`unnotified`/`notify`)이 `warning`만 대상임을 명시, 18장 검색 로그 설명을 "식별자만 해시, 검색어는 원문 저장"으로 정정, 본문 장 번호 참조(18/19/20장) 정정. 문의 캐시 차단 누락은 코드 수정(PR #141)으로 해결.
 - 2026-09-26: 관리자 페이지(8종 컨트롤러), 장바구니·묶음주문·즉시구매, 신고, 문의하기, 회원 제재, 선물 도착 알림, 인기 검색어·검색 로그, API 반복 요청 제한, 세션 무효화(비밀번호 변경 시 재로그인)를 신규 반영. 12장 리뷰 API를 "구현 예정"에서 "구현 완료"로 갱신.
 - (이전 이력은 원본 [API 설계](API-설계) 참고)
@@ -83,7 +84,13 @@
 
 ## 7. 선물함 / 바코드 (변경)
 
-### 7-1 ~ 7-3 (유지 — 요청·응답 형식)
+### 7-1 ~ 7-3. 목록·상세·사용 (변경)
+
+| API | 취소 기능 반영 후 동작 |
+| --- | --- |
+| `GET /api/gifts` | 필터 생략 시 본인이 받은 결제 완료 주문의 미사용·사용 완료 교환권만 반환. `?status=cancelled`는 본인의 취소 내역만 반환. 지원하는 값은 `unused`, `used`, `cancelled`이며 그 외 값은 `400 INVALID_GIFT_STATUS` |
+| `GET /api/gifts/:id` | 수신자만 조회 가능. 취소 건은 `barcode: null`, `canReview: false`. 목록·상세 모두 `cancelledAt`을 반환하며 취소 전에는 `null` |
+| `PATCH /api/gifts/:id/use` | 취소 건은 `409 GIFT_CANCELLED`, 이미 사용한 건은 `409 GIFT_ALREADY_USED`, 그 밖의 사용 불가 상태는 `409 GIFT_NOT_USABLE`. 사용과 취소가 동시에 성공하지 않음 |
 
 - `gifts.barcode`에 **UNIQUE 제약**이 추가됐습니다(묶음주문 도입 시 바코드 충돌 방지, 14장).
 - 목록·상세 응답에 **`productId`, `canReview`, `reviewId`**가 실제로 추가됐습니다(원본 문서에서 "리뷰 연동 예정"으로만 표시하던 부분 — 이제 구현 완료, 12-4장 참고).
@@ -108,8 +115,27 @@
 - 하나라도 존재하지 않거나 타인 수신·미결제 등 부적격이면 **전체 요청을 거부**(`404 GIFT_NOTIFICATION_TARGET_NOT_FOUND`), 타인의 존재 여부는 구분해서 노출하지 않습니다.
 - 이미 확인된 선물도 성공하며, `count`는 "이번에 새로 갱신한 건수"가 아니라 **확인 완료된 요청 ID 수**입니다(재시도해도 동일). `notified_at`은 최초 시각만 유지합니다.
 - 사용 완료 여부·발신자 탈퇴 여부는 알림 대상 제외 조건이 아닙니다.
+- 취소 건은 미확인 목록에서 제외합니다. 목록 조회 뒤 취소된 본인 수신 선물이 확인 요청에 섞이면 그 ID도 `count`·`giftIds`에 포함하되 `notified_at`은 변경하지 않습니다. 함께 요청한 정상 선물만 갱신합니다. 타인 수신·자기 선물·없는 ID 등이 섞이면 전체 요청을 거절합니다.
 
-상세: [선물 도착 알림](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/GIFT_NOTIFICATIONS.md)
+상세: [선물 도착 알림](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/GIFT_NOTIFICATIONS.md)
+
+### 7-5. 미사용 교환권 취소 (추가 — #153)
+
+`PATCH /api/gifts/:id/cancel` · 로그인 필수 · 요청 본문 없음 · `Cache-Control: private, no-store`
+
+**받은 사람만** 본인 구매 또는 받은 선물을 취소할 수 있습니다. 결제 완료된 개별 주문의 미사용 교환권만 대상이며 만료 여부는 따로 판단하지 않습니다. 취소는 되돌릴 수 없고 실제 환불이나 구매자 알림은 제공하지 않습니다.
+
+```json
+{"status":200,"code":"GIFT_CANCEL_SUCCESS","message":null,"data":{"giftId":123,"status":"cancelled","cancelledAt":"2026-11-06T10:00:00.000Z"}}
+```
+
+같은 수신자가 다시 요청하면 같은 성공 결과와 최초 취소 시각을 반환합니다. 개별 주문과 교환권은 함께 변경하고 묶음 주문의 상태·금액은 그대로 유지합니다.
+
+| HTTP | 코드 | 사유 |
+| --- | --- | --- |
+| 400 / 401 | `INVALID_GIFT_ID` / `UNAUTHORIZED` | 잘못된 ID / 로그인 필요 |
+| 403 / 404 | `FORBIDDEN_NOT_OWNER` / `GIFT_NOT_FOUND` | 수신자가 아님 / 교환권 없음 |
+| 409 | `GIFT_ALREADY_USED` / `GIFT_NOT_CANCELLABLE` | 이미 사용함 / 결제·교환권 상태가 취소 조건에 맞지 않음 |
 
 ---
 

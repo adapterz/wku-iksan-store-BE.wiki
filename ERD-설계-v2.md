@@ -4,6 +4,7 @@
 > 기준: 현재 리포지토리 [db/schema.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/schema.sql) (원본 `ERD-설계`가 다루던 `4c58115` 이후 133개 커밋 반영). 리포에는 이미 [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md)라는 항상 최신 상태인 스키마 문서가 있어, 이 문서는 그 내용을 위키 형식(표+CREATE문)으로 옮기고 원본 위키의 1~9장 서술과 통합한 버전입니다.
 
 **개정 이력**
+- 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)의 미사용 교환권 취소 상태와 최초 취소 시각을 반영했습니다. 9장의 변경은 `develop` 기준이며 운영 DB 적용 여부와는 별개입니다.
 - 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — `reports.review_author_id_snapshot`(+FK), `user_sanctions.notified_at`(+`idx_sanctions_type_status`), `cart_items` CHECK 제약(`chk_cart_quantity`, `chk_cart_version`) 본문 누락 보완.
 - 2026-09-26: `cart_items`, `order_groups`, `reviews`(구현 완료로 전환), `reports`, `inquiries`, `user_sanctions`, `search_logs`, `blocked_keywords` 8개 테이블 신규 반영. `users`(auth_version, role), `products`(status), `orders`(order_group_id 등 스냅샷 컬럼), `gifts`(notified_at, barcode UNIQUE) 컬럼 변경 반영.
 - (이전 이력은 원본 [ERD 설계](ERD-설계) 참고)
@@ -21,7 +22,7 @@
 | cart_items | 장바구니 (신규) | users(N:1), products(N:1) |
 | order_groups | 묶음주문/즉시구매 묶음 (신규) | users(발신자/수신자 N:1), orders(1:N) |
 | orders | 주문 정보 (`order_group_id`, 상품 스냅샷 포함) | 주문별 발신자·수신자 각 0..1명, 상품 1개, 선물 0..1개, order_groups(N:1, nullable) |
-| gifts | 선물함/바코드 정보 (`notified_at`, 바코드 UNIQUE 포함) | orders(1:1), reviews(1:0..1) |
+| gifts | 선물함/바코드 정보 (`notified_at`, `cancelled_at`, 바코드 UNIQUE 포함) | 주문 1건당 교환권 0..1개, 교환권 1개당 리뷰 0..1개 |
 | reviews | 상품 리뷰 (구현 완료) | products(N:1), gifts(1:1), users(N:0..1) |
 | reports | 리뷰 신고 (신규) | reviews(N:0..1), users(신고자 N:0..1) |
 | inquiries | 문의하기 (신규) | users(N:1) |
@@ -221,6 +222,7 @@ CREATE TABLE gifts (
     used_at         DATETIME,
     notified_at     DATETIME NULL,
     created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cancelled_at    DATETIME NULL,
 
     CONSTRAINT uq_gifts_order_id UNIQUE (order_id),
     CONSTRAINT uq_gifts_barcode UNIQUE (barcode),
@@ -228,7 +230,10 @@ CREATE TABLE gifts (
 );
 ```
 
-- `order_id` UNIQUE, `barcode`/`status`/`used_at`은 원본과 동일.
+- 기존 FK·UNIQUE 제약은 유지합니다. 교환권 상태는 `unused`에서 `used` 또는 `cancelled`로 바뀝니다.
+- **`cancelled_at` (#153):** 최초 취소 시각. 취소 전에는 NULL이고, 취소 후에도 `used_at`은 NULL입니다. 재취소 시 최초 시각은 유지합니다.
+- 취소 시 같은 트랜잭션에서 개별 주문 `orders.payment_status`를 `paid → cancelled`로 변경합니다. 실제 환불이 아니며 개별 주문 금액과 `order_groups`의 금액·상태는 바뀌지 않습니다.
+- 기존 DB에는 [migrate_gift_cancellation.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/db/migrate_gift_cancellation.sql)로 nullable 컬럼만 추가합니다. 백필이나 seed 재실행은 필요 없습니다.
 - **`uq_gifts_barcode`(신규)**: 묶음주문 도입으로 여러 교환권이 한 번에 생성되면서 바코드 충돌 가능성이 생겨 UNIQUE 제약을 추가(crypto 기반 12자리, 충돌 시 최대 5회 재시도). 마이그레이션: [migrate_gift_barcode_unique.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_gift_barcode_unique.sql).
 - **`notified_at`(신규, #101)**: 선물 도착 안내 확인 시각, 기본 NULL. `gifts.status`/`used_at`(교환권 사용 여부)과는 별개 축입니다. 기존 데이터는 최초 적용 시 `created_at`으로 초기화되어 알림 대상에서 제외됩니다. 마이그레이션: [migrate_gift_notifications.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_gift_notifications.sql).
 
