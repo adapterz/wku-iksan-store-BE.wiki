@@ -1,10 +1,11 @@
-# API 설계 v2 (작업 사본)
+# API 설계 v2
 
-> **이 문서는 기존 [API 설계](API-설계) 페이지를 수정하지 않고, main 배포 기준(관리자 페이지 포함) 코드를 반영해 새로 정리한 작업용 사본입니다.** 검토가 끝나면 팀 협의 후 원본을 교체하거나 이 문서로 링크를 옮깁니다.
+> **현재 구현을 확인할 때 참고하는 갱신 문서입니다.** 기존 [API 설계](API-설계)는 이전 설계 기록으로 보존합니다. 기준 커밋과 개정 이력을 함께 확인하며, 이 문서 갱신만으로 새로운 정책이나 기능을 확정하지 않습니다.
 > 최초 작성 기준: `develop` 병합 커밋 `8e050d1`. 후속 변경은 아래 개정 이력에 기록하며, 2026-11-09 보완은 `develop c581069`의 구현을 대조했습니다.
 > 1~11장은 기존 `API-설계` 내용을 그대로 유지하되 실제 코드와 달라진 부분만 갱신했습니다. 12장부터는 원본에 아예 없던 신규 기능입니다.
 
 **개정 이력**
+- 2026-11-09 추가 대조: 요청 제한의 적용 범위, 비밀번호 변경의 401/409 분기, 로그아웃 저장소 실패 시 500, FE의 충돌 안내 구현 상태를 정정했습니다. 저장소 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 관리합니다.
 - 2026-11-09: 찜 목록 관심 수(#144), 탈퇴·주문 동시성(#151), 본인 후기 신고 차단(#152) 누락 보완. 교환권 취소는 11/7 main 배포 후 팀이 취소·내역·바코드 숨김·마이페이지 개수를 확인했습니다([BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156), [FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129)). 상세 상단 ‘오류’ 표시는 알려진 FE 표시 사항으로 기록하며 API 실패를 의미하지 않습니다.
 - 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) 기준으로 7장에 미사용 교환권 취소와 조회·사용·알림 변경을 반영했습니다. 이 변경은 `develop` 기준이며 운영 배포 여부와는 별개입니다.
 - 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — 15장 관리자 신고 응답에 `authorId` 필드·작성자 삭제 시 `null` 가능성 명시, 17-2장 알림함(`unnotified`/`notify`)이 `warning`만 대상임을 명시, 18장 검색 로그 설명을 "식별자만 해시, 검색어는 원문 저장"으로 정정, 본문 장 번호 참조(18/19/20장) 정정. 문의 캐시 차단 누락은 코드 수정(PR #141)으로 해결.
@@ -487,8 +488,8 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 - 확정 운영값이 아닌 여유 있는 **초기값**입니다. 성공·실패 요청 모두 집계.
 - 초과 시 `429 TOO_MANY_REQUESTS`, `Retry-After` 및 `RateLimit`/`RateLimit-Policy` 헤더 포함.
 - `express-rate-limit` MemoryStore 기반 — 서버 재시작 시 초기화, 다중 프로세스 간 카운터 공유 안 됨.
-- 로그아웃·비밀번호 변경·조회/수정/삭제 계열 API에는 이번 제한을 추가하지 않았습니다.
-- 회원 키는 `requireLogin` 인증 이후 서버 세션 `userId`로만 결정(요청 본문의 `userId` 신뢰 안 함).
+- 표에 없는 조회·수정·삭제 API, 로그아웃·비밀번호 변경에는 위 제한을 적용하지 않습니다. `keyword` 없는 일반 상품 목록은 상품 검색 제한을 건너뜁니다.
+- 인증 필수 API는 `requireLogin` 이후 서버 세션 `userId`를 사용합니다. 공개 상품 검색은 세션 `userId`가 있으면 회원 키, 없으면 IP 키를 사용하며 닉네임 검색과 별도 카운터입니다. 요청 본문의 `userId`는 신뢰하지 않습니다.
 
 상세: [API 반복 요청 제한](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/API_RATE_LIMITS.md)
 
@@ -497,10 +498,10 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 ## 20. 세션 무효화 — 비밀번호 변경 시 재로그인 (추가 — 이슈 #122)
 
 - 비밀번호 변경 시 **현재 기기를 포함한 모든 기존 로그인**을 무효화합니다.
-- `users.auth_version`(기본 1)을 로그인 시 세션에 저장하고, 비밀번호 변경마다 조건부 UPDATE(`WHERE id=? AND auth_version=?`)로 원자적으로 1 증가시킵니다. 동시 변경 요청은 하나만 성공(다른 하나는 `409 PASSWORD_CHANGE_CONFLICT`).
+- `users.auth_version`(기본 1)을 로그인 시 세션에 저장하고, 비밀번호 변경마다 조건부 UPDATE(`WHERE id=? AND auth_version=?`)로 원자적으로 1 증가시킵니다. 같은 버전의 동시 변경은 하나만 성공합니다. 다른 요청은 인증 재검증에서 먼저 차단되면 `401 UNAUTHORIZED`, 조건부 UPDATE 경합으로 차단되면 `409 PASSWORD_CHANGE_CONFLICT`입니다.
 - `requireLogin`은 매 요청 DB에서 최소 필드(id/auth_version)를 읽어 세션 값과 비교합니다. 불일치·탈퇴 시 `401 UNAUTHORIZED`, DB 장애 시 `500`.
-- `POST /api/auth/logout`은 버전 검사를 하지 않습니다 — 구버전 세션·세션 없음·반복 요청도 항상 `200 LOGOUT_SUCCESS`.
-- FE에 아직 `409 PASSWORD_CHANGE_CONFLICT` 전용 안내 문구가 없어 일반 오류로 표시됩니다(후속 보완 예정).
+- `POST /api/auth/logout`은 버전 검사를 하지 않습니다. 구버전 세션·세션 없음·반복 요청도 정상 정리 시 `200 LOGOUT_SUCCESS`이며, 세션 저장소 삭제 오류 시 쿠키 제거를 시도하고 `500 INTERNAL_SERVER_ERROR`를 반환합니다.
+- FE 프로필 화면은 공통 오류 매핑으로 `PASSWORD_CHANGE_CONFLICT` 재로그인 안내를 제공합니다(11/9 코드 대조). 로그인 화면의 429 전용 안내는 별도 미보완 사항이며, 이번 문서 정리는 화면 재검증 결과가 아닙니다.
 
 상세: [세션 무효화](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/SESSION_INVALIDATION.md)
 
@@ -543,7 +544,7 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 
 ## 22. 참고 — 실제 최신 설계 문서 위치 (추가)
 
-이 사본을 작성하며 참고한, 리포지토리 안의 기능별 최신 설계 문서입니다(위키보다 항상 먼저 갱신됨):
+기능별 상세 설명은 다음 저장소 문서에 있습니다. Wiki와 저장소의 갱신 순서는 고정되어 있지 않습니다. 아래 링크는 main 기준이므로, 아직 병합되지 않은 [문서 보완 PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157) 내용과 다를 수 있습니다. 구현 확인 시 문서의 기준 커밋과 실제 코드를 함께 대조합니다.
 
 - [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md) — 스키마 변경 종합
 - [docs/BE/CART_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/CART_ORDER_GROUPS.md), [docs/BE/DIRECT_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/DIRECT_ORDER_GROUPS.md)

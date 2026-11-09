@@ -47,6 +47,18 @@ BE 구현 기준은 `develop c581069`입니다. 아래는 기능 제공 범위�
 
 관련 구현: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) · [FE #127](https://github.com/adapterz/wku-iksan-store-FE/pull/127) · [FE #128](https://github.com/adapterz/wku-iksan-store-FE/pull/128)
 
+### 검증 기록 모아 보기
+
+| 구분 | 기준·환경·방법 | 확인 결과 |
+| --- | --- | --- |
+| BE 전체 자동 테스트 | 11/9, 구현 `develop c581069` / 문서 `f9071b2` 이후 설명 보완 / Node.js v24.11.1 / `npm test -- --runInBand` | 54개 suite·889개 test 통과. 기존 로컬 의존성 사용, DB 모킹 기반 |
+| 취소 관련 자동 테스트 | 11/9, 취소 관련 5개 Jest 파일 | 70개 test 통과. 전체 889개에 포함되며 별도로 합산하지 않음 |
+| 실제 DB 검증 | 기능별 실행 방법은 저장소 [TESTING.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/TESTING.md), 취소 구현 당시 기록은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) | 이번 문서 갱신에서는 DB 검증을 새로 실행하지 않음. 취소 전용 DB 재검증 스크립트는 아직 없음 |
+| 배포·운영 화면 | 위 11/7 팀 확인 표 및 [BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156)·[FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129) | 담당자 DB 완료 공유와 Ethan·Aon의 화면 확인 범위에 한정 |
+| 항목별 QA·보완 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) | 개별 결과의 기준 커밋·환경·미확인 항목을 확인. 일괄 완료 처리하지 않음 |
+
+11/9 갱신 시 저장소 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 검토 중입니다. 위 main 문서 링크는 병합 전까지 이전 설명일 수 있으므로 해당 PR과 함께 확인합니다.
+
 ### 알려진 표시 사항
 
 취소 교환권 상세에서 상단 이름 자리에 **‘오류’**가 표시됩니다. 기존 FE 오류 표시 함수를 취소 안내에도 사용하기 때문입니다.
@@ -68,6 +80,7 @@ BE 구현 기준은 `develop c581069`입니다. 아래는 기능 제공 범위�
 | 상품 목록 페이지네이션 | 필요한 구간만 조회하도록 정렬·필터·캐시·FE 더 보기와 응답 호환성을 함께 설계 |
 | 차단 검색어 관리 | 기존 `blocked_keywords` 관리 API·화면 추가. 관리자 권한·정규화·캐시 반영 방식 정의 |
 | DB 검증·변경 이력 관리 | 취소 경합의 실제 DB 검증을 재실행 가능한 스크립트로 정리. 마이그레이션 자동 적용은 백업·실패 복구 절차를 별도 검토 |
+| 세션 저장소 | 현재 메모리 세션은 서버 재시작 시 초기화되고 다중 서버에서 공유되지 않음. 로그인 유지·확장이 필요할 때 외부 저장소와 만료 정책을 함께 검토 |
 
 ### 사용자 기능 확장
 
