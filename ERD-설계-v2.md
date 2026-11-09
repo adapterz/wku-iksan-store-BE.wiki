@@ -1,9 +1,10 @@
 # ERD 설계 v2 (작업 사본)
 
 > **이 문서는 기존 [ERD 설계](ERD-설계) 페이지를 수정하지 않고, main 배포 기준(관리자 페이지 포함) `db/schema.sql`을 반영해 새로 정리한 작업용 사본입니다.** 검토가 끝나면 팀 협의 후 원본을 교체하거나 이 문서로 링크를 옮깁니다.
-> 기준: 현재 리포지토리 [db/schema.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/schema.sql) (원본 `ERD-설계`가 다루던 `4c58115` 이후 133개 커밋 반영). 리포에는 이미 [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md)라는 항상 최신 상태인 스키마 문서가 있어, 이 문서는 그 내용을 위키 형식(표+CREATE문)으로 옮기고 원본 위키의 1~9장 서술과 통합한 버전입니다.
+> 스키마 원본: [db/schema.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/schema.sql). 후속 변경은 아래 개정 이력에 기록하며, 2026-11-09에는 `develop c581069`과 대조했습니다. 저장소의 서술형 `db/ERD.md`와 Wiki는 갱신 시점이 다를 수 있으므로 구현 확인 시 기준 커밋·스키마·모델을 함께 확인합니다.
 
 **개정 이력**
+- 2026-11-09: 16장 마이그레이션 목록에 `migrate_gift_cancellation.sql` 누락 보완. 11/7 Bio가 적용 완료를 공유한 뒤 main 배포·팀 운영 확인을 진행했습니다. 담당자 완료 공유와 DB 직접 조회 검증은 구분하며, 이미 적용한 SQL을 재실행하지 않습니다.
 - 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)의 미사용 교환권 취소 상태와 최초 취소 시각을 반영했습니다. 9장의 변경은 `develop` 기준이며 운영 DB 적용 여부와는 별개입니다.
 - 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — `reports.review_author_id_snapshot`(+FK), `user_sanctions.notified_at`(+`idx_sanctions_type_status`), `cart_items` CHECK 제약(`chk_cart_quantity`, `chk_cart_version`) 본문 누락 보완.
 - 2026-09-26: `cart_items`, `order_groups`, `reviews`(구현 완료로 전환), `reports`, `inquiries`, `user_sanctions`, `search_logs`, `blocked_keywords` 8개 테이블 신규 반영. `users`(auth_version, role), `products`(status), `orders`(order_group_id 등 스냅샷 컬럼), `gifts`(notified_at, barcode UNIQUE) 컬럼 변경 반영.
@@ -461,6 +462,7 @@ search_logs, blocked_keywords: 다른 테이블과 FK 없음
 | migrate_order_groups.sql | order_groups 테이블, orders 확장 컬럼 |
 | migrate_gift_barcode_unique.sql | gifts.barcode UNIQUE |
 | migrate_gift_notifications.sql | gifts.notified_at |
+| migrate_gift_cancellation.sql | gifts.cancelled_at, 최초 취소 시각. 기존 상태·금액 백필 없음 |
 | migrate_reports.sql | reports 테이블 |
 | migrate_inquiries.sql | inquiries 테이블 |
 | migrate_user_sanctions.sql | user_sanctions 테이블 |
