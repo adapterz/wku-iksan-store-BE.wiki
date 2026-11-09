@@ -2,6 +2,20 @@
 
 기존 통합 저장소(wku-2026-2-kakao-shop) 위키에서 BE 저장소로 이관된 문서입니다. FE 관련 문서는 FE 저장소 위키를 참고하세요.
 
+## BE 구현 현황·마무리 안내
+
+**팀 공용 기준 문서입니다.** 개인별 작업 과정·회고는 아래 직무별 문서에서 확인합니다.
+
+| 확인할 내용 | 문서 |
+| --- | --- |
+| 구현 범위·배포 확인·알려진 사항 | [BE 구현 현황 및 마무리 기록](BE-구현-현황-및-마무리-기록) |
+| 후속 기능 후보·선행 조건 | [향후 개선 과제](BE-구현-현황-및-마무리-기록#future-improvements) |
+| 현재 API·DB 구조 | [API 설계 v2](API-설계-v2) · [ERD 설계 v2](ERD-설계-v2) |
+| 로컬 실행·테스트·배포 절차 | [저장소 README](https://github.com/adapterz/wku-iksan-store-BE/blob/main/README.md) |
+| 검증 기록·보완 이력·마무리 논의 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) · [범위 #146](https://github.com/adapterz/wku-iksan-store-BE/issues/146) |
+
+11/9 정리 기준, 교환권 취소는 배포 후 팀이 주요 흐름을 확인했습니다. 취소 상세 상단의 ‘오류’ 표시는 알려진 사항으로 남겼습니다. **이 기록은 프로젝트 전체 종료나 전체 QA 완료 선언이 아니며**, 향후 개선 과제 역시 확정 일정이 아닌 제안입니다.
+
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)
   - [BE-Aon](BE-Aon)
