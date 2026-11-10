@@ -11,7 +11,7 @@
 | 구현 범위·배포 확인·알려진 사항 | [BE 구현 현황 및 마무리 기록](BE-구현-현황-및-마무리-기록) |
 | 후속 기능 후보·선행 조건 | [향후 개선 과제](BE-구현-현황-및-마무리-기록#future-improvements) |
 | 현재 API·DB 구조 | [API 설계 v2](API-설계-v2) · [ERD 설계 v2](ERD-설계-v2) |
-| 로컬 실행·테스트·배포 절차 | [저장소 README](https://github.com/adapterz/wku-iksan-store-BE/blob/main/README.md) |
+| 로컬 실행·테스트·배포 절차 | [프로젝트 README](https://github.com/adapterz/wku-iksan-store-BE/blob/main/README.md) |
 | 검증 기록·보완 이력·마무리 논의 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) · [범위 #146](https://github.com/adapterz/wku-iksan-store-BE/issues/146) |
 
 11/9 정리 기준, 교환권 취소는 배포 후 팀이 주요 흐름을 확인했습니다. 취소 상세 상단의 ‘오류’ 표시는 알려진 사항으로 남겼습니다. **이 기록은 프로젝트 전체 종료나 전체 QA 완료 선언이 아니며**, 향후 개선 과제 역시 확정 일정이 아닌 제안입니다.
@@ -28,7 +28,7 @@
 
 ## 설계 문서
 - [API 설계 v2 — 현재 구현 참고](API-설계-v2)
-  - [이전 API 설계 기록](API-설계)
+  - 출처: [API 설계](API-설계)
 - [ERD 설계 v2 — 현재 DB 구조 참고](ERD-설계-v2)
   - [이전 ERD 설계 기록](ERD-설계)
 - [회원가입-검증-및-보안-규칙-강화](회원가입-검증-및-보안-규칙-강화)

@@ -1,10 +1,12 @@
 # API 설계 v2
 
-> **현재 구현을 확인할 때 참고하는 갱신 문서입니다.** 기존 [API 설계](API-설계)는 이전 설계 기록으로 보존합니다. 기준 커밋과 개정 이력을 함께 확인하며, 이 문서 갱신만으로 새로운 정책이나 기능을 확정하지 않습니다.
+> 현재 구현의 요청·응답과 정책을 정리합니다. 문서 갱신은 새로운 정책이나 기능의 확정을 뜻하지 않습니다.
 > 최초 작성 기준: `develop` 병합 커밋 `8e050d1`. 후속 변경은 아래 개정 이력에 기록하며, 2026-11-09 보완은 `develop c581069`의 구현을 대조했습니다.
-> 1~11장은 기존 `API-설계` 내용을 그대로 유지하되 실제 코드와 달라진 부분만 갱신했습니다. 12장부터는 원본에 아예 없던 신규 기능입니다.
+
+출처: [API 설계](API-설계) · 구현 기준 `develop c581069`
 
 **개정 이력**
+- 2026-11-10: 기본 명세의 출처 링크 정리, 선물 도착 알림의 상태 조건과 인기 검색어 식별 해시 기준 통일. 프로젝트 문서의 develop 병합과 main 반영 시점을 구분했습니다.
 - 2026-11-09 추가 대조: 요청 제한의 적용 범위, 비밀번호 변경의 401/409 분기, 로그아웃 저장소 실패 시 500, FE의 충돌 안내 구현 상태를 정정했습니다. 저장소 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 관리합니다.
 - 2026-11-09: 찜 목록 관심 수(#144), 탈퇴·주문 동시성(#151), 본인 후기 신고 차단(#152) 누락 보완. 교환권 취소는 11/7 main 배포 후 팀이 취소·내역·바코드 숨김·마이페이지 개수를 확인했습니다([BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156), [FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129)). 상세 상단 ‘오류’ 표시는 알려진 FE 표시 사항으로 기록하며 API 실패를 의미하지 않습니다.
 - 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) 기준으로 7장에 미사용 교환권 취소와 조회·사용·알림 변경을 반영했습니다. 이 변경은 `develop` 기준이며 운영 배포 여부와는 별개입니다.
@@ -22,16 +24,17 @@
 - 사용자 입력값(검색어, id 등)은 SQL 문자열에 직접 결합하지 않고 항상 파라미터 바인딩 사용
 - 개인화된 응답(내 리뷰·선물·제재·문의·장바구니 등)은 `Cache-Control: private, no-store`를 붙여 브라우저·중간 캐시에 남기지 않습니다(`middlewares/reviewCache`).
 - 주요 쓰기 API에는 `express-rate-limit` 기반 반복 요청 제한이 걸려 있습니다(19장).
+- 설명에서는 교환권, API·DB 명칭에서는 `gifts`를 사용합니다. 묶음 주문은 여러 주문·교환권을 생성하는 동작이고, 주문 그룹(`order_groups`)은 장바구니 체크아웃·즉시 구매가 공유하는 저장·조회 단위입니다.
 ---
 
 ## 1. 인증 (변경)
 
-내용은 원본과 동일합니다 (회원가입/로그인/로그아웃/세션 확인). 다만 로그인·비밀번호 변경에는 다음이 추가됐습니다.
+회원가입·로그인·로그아웃·세션 확인을 제공하며, 반복 요청 제한과 세션 버전 검사를 적용합니다.
 
 - **로그인 반복 요청 제한**: IP당 15분에 `RATE_LIMIT_LOGIN_MAX`(기본 100)회. 초과 시 `429 TOO_MANY_REQUESTS` (19장 참고).
 - **세션 버전 관리(#122)**: 로그인 성공 시 서버 세션에 `authVersion`(회원의 `users.auth_version` 스냅샷)을 저장합니다. 비밀번호 변경 시 이 버전이 올라가며, 이후 다른 기기의 기존 세션은 다음 보호 API 요청에서 `401 UNAUTHORIZED`로 거부됩니다(20장 세션 무효화 참고).
 
-기존 표(요청/응답 코드)는 [API 설계 1장](API-설계#1-인증)을 그대로 참고하세요.
+출처: [인증 요청·응답](API-설계#1-인증)
 
 ## 2. 유저 (변경)
 
@@ -61,7 +64,9 @@
 
 ### 3-1. 상품 목록 조회 / 검색 / 카테고리 필터
 
-원본 3-1(`GET /api/products?keyword&categoryId&brand`)의 요청 형식·관련도 정렬 규칙은 동일합니다. 응답과 캐시 동작이 아래처럼 확장됐습니다.
+`GET /api/products?keyword&categoryId&brand`는 검색·필터·관련도 정렬을 지원합니다. 응답과 캐시 동작은 다음과 같습니다.
+
+출처: [상품 목록 요청·응답](API-설계#3-1-상품-목록-조회--검색--카테고리-필터)
 
 - 응답 `data` 배열의 각 상품에 **`wishlistCount`**(찜 개수)가 추가됐습니다.
 - 목록 조회 결과는 **Redis에 조합별로 5분(`PRODUCT_LIST_CACHE_TTL_SECONDS`) 캐시**됩니다. Redis 장애 시에는 캐시를 건너뛰고 DB로 폴백합니다. 관리자가 상품/카테고리를 생성·수정·상태변경하면 해당 캐시를 즉시 무효화합니다.
@@ -70,18 +75,26 @@
 
 ### 3-2. 상품 상세 조회 (유지)
 
+출처: [상품 상세 요청·응답](API-설계#3-2-상품-상세-조회)
+
 ---
 
 ## 4. 카테고리 (유지)
+
+출처: [카테고리 요청·응답](API-설계#4-카테고리)
 
 ## 5. 찜 (변경 — 관심 수 추가)
 
 기존 등록·해제·조회 경로는 유지합니다. `GET /api/wishlists`의 `data[].product.wishlistCount`에 해당 상품의 전체 찜 개수를 숫자로 반환합니다(#144).
 목록은 본인의 찜만 반환하며 다른 회원 식별자는 노출하지 않습니다. 새 API·DB 컬럼은 추가하지 않았습니다.
 
+출처: [찜 요청·응답](API-설계#5-찜)
+
 ## 6. 주문 (변경)
 
 ### 6-1 / 6-2 (유지 — 요청·응답 형식)
+
+출처: [주문 요청·응답](API-설계#6-주문)
 
 - `orders` 테이블에 **`order_group_id`(nullable), `product_name_snapshot`, `brand_snapshot`, `thumbnail_url_snapshot`** 컬럼이 추가됐습니다(장바구니 묶음주문 도입, 14장). 장바구니를 거치지 않는 기존 단건 주문(`POST /api/orders`)도 이제 상품 스냅샷을 저장하며, 과거에 생성돼 스냅샷이 NULL인 주문은 기존 방식대로 실시간 상품 조회로 표시합니다.
 - 기존 단건 주문 API의 요청·응답 형식 자체는 바뀌지 않았습니다.
@@ -99,7 +112,7 @@
 | `PATCH /api/gifts/:id/use` | 취소 건은 `409 GIFT_CANCELLED`, 이미 사용한 건은 `409 GIFT_ALREADY_USED`, 그 밖의 사용 불가 상태는 `409 GIFT_NOT_USABLE`. 사용과 취소가 동시에 성공하지 않음 |
 
 - `gifts.barcode`에 **UNIQUE 제약**이 추가됐습니다(묶음주문 도입 시 바코드 충돌 방지, 14장).
-- 목록·상세 응답에 **`productId`, `canReview`, `reviewId`**가 실제로 추가됐습니다(원본 문서에서 "리뷰 연동 예정"으로만 표시하던 부분 — 이제 구현 완료, 12-4장 참고).
+- 목록·상세 응답에 **`productId`, `canReview`, `reviewId`**를 반환합니다(12-4장 참고).
 
 ### 7-4. 선물 도착 알림 (추가 — 이슈 #101)
 
@@ -107,7 +120,7 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/gifts/unnotified` | 본인 수신 + `is_self_gift=false` + `payment_status='paid'` + `notified_at IS NULL`인 선물 ID를 오름차순으로 반환 |
+| GET | `/api/gifts/unnotified` | 본인 수신 + `is_self_gift=false` + `payment_status='paid'` + `gifts.status IN ('unused', 'used')` + `notified_at IS NULL`인 교환권 ID를 오름차순으로 반환. 취소 건 제외 |
 | PATCH | `/api/gifts/notify` | `{ giftIds:[51,52] }` — 요청 ID만 확인 처리 |
 
 ```json
@@ -147,11 +160,17 @@
 
 ## 8. 기존 M3 DB 스키마 변경 이력 (유지 — 역사적 기록)
 
+출처: [M3 DB 변경 이력](API-설계#8-기존-m3-db-스키마-변경-이력)
+
 ## 9. 신규 코드 목록 (M3) (유지 — 역사적 기록)
+
+출처: [M3 코드 목록](API-설계#9-신규-코드-목록-m3)
 
 ## 10. 브랜드 · 상품 랭킹 (M4) (변경)
 
 ### 10-1 / 10-2 (유지 — 요청·응답 형식)
+
+출처: [브랜드 목록](API-설계#10-1-브랜드-목록-조회) · [상품 랭킹](API-설계#10-2-상품-랭킹-조회-찜-순위)
 
 ### 10-3. 인기 검색어 조회 (추가 — #136)
 
@@ -168,18 +187,20 @@
 ```
 
 - 서버가 5분간 캐시하며(`resetPopularKeywordsCache`로 테스트에서만 초기화), `meta.computedAt`은 계산 시각입니다.
-- 최근 7일 검색 로그 중 **서로 다른 클라이언트가 3명 이상 검색한 단어만** 노출합니다(한 명만 검색한 개인정보성 단어 노출 방지). `blocked_keywords`에 등록된 정규화 키워드는 집계에서 제외합니다.
+- 최근 7일의 검색 결과가 있는 로그 중 **서로 다른 식별 해시(`client_hash`)가 3개 이상인 검색어만** 노출합니다. 회원은 회원 ID, 비회원은 IP·User-Agent 기반이므로 정확한 실제 인원수나 개인정보 노출 방지를 보장하는 기준은 아닙니다. `blocked_keywords`에 등록된 정규화 키워드는 집계에서 제외합니다.
 - 상세 알고리즘·차단어 운영은 18장 참고.
 
 ---
 
 ## 11. 신규 코드 목록 (M4) (유지 — 역사적 기록)
 
+출처: [M4 코드 목록](API-설계#11-신규-코드-목록-m4)
+
 ---
 
-## 12. 리뷰 API (변경 — "구현 예정" → 구현 완료로 갱신)
+## 12. 리뷰 API
 
-> 원본 문서는 이 장을 "구현 예정"으로 표시했지만, 실제로는 이슈 #77 → PR #91에서 구현되어 이미 main에 배포되어 있습니다. 아래는 현재 코드(`controllers/reviewsController.js`, `db/models/reviewModel.js`) 기준입니다.
+구현 근거: 이슈 #77 · PR #91. 아래는 `controllers/reviewsController.js`·`db/models/reviewModel.js` 기준입니다.
 
 ### 12-1. 정책·경로
 
@@ -446,6 +467,8 @@
 - `suspension`: `endsAt`(미래 시각) 필수, 없으면 `400 REQUIRED_ENDS_AT`, 과거/형식 오류면 `400 INVALID_ENDS_AT`.
 - `reason`: trim 후 1~500자.
 
+<a name="sanction-notifications"></a>
+
 ### 17-2. 회원 본인용 (알림함, 이슈 #97)
 
 | 메서드 | 경로 | 설명 |
@@ -544,7 +567,7 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 
 ## 22. 참고 — 실제 최신 설계 문서 위치 (추가)
 
-기능별 상세 설명은 다음 저장소 문서에 있습니다. Wiki와 저장소의 갱신 순서는 고정되어 있지 않습니다. 아래 링크는 main 기준이므로, 아직 병합되지 않은 [문서 보완 PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157) 내용과 다를 수 있습니다. 구현 확인 시 문서의 기준 커밋과 실제 코드를 함께 대조합니다.
+기능별 상세 설명은 다음 프로젝트 문서에 있습니다. Wiki와 프로젝트 문서의 갱신 순서는 고정되어 있지 않습니다. 아래 링크는 main 기준입니다. [문서 보완 PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 develop 대상이므로, 병합 후에도 main에 별도로 반영하기 전까지 아래 문서는 이전 설명일 수 있습니다. 구현 확인 시 문서의 기준 커밋과 실제 코드를 함께 대조합니다.
 
 - [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md) — 스키마 변경 종합
 - [docs/BE/CART_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/CART_ORDER_GROUPS.md), [docs/BE/DIRECT_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/DIRECT_ORDER_GROUPS.md)

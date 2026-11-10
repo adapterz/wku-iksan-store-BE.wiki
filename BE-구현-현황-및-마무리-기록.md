@@ -1,6 +1,6 @@
 # BE 구현 현황 및 마무리 기록
 
-**2026-11-09 기준 팀 공용 정리입니다.** 구현한 범위, 확인한 결과와 남겨 둔 사항을 구분합니다. 개인별 작업 과정은 [BE-Aon](BE-Aon)·[BE-Aon-v2](BE-Aon-v2)·[BE-Ethan](BE-Ethan), 인프라 기록은 [Cloud](Cloud)·[Cloud2](Cloud2)를 참고합니다.
+**팀 공용 정리입니다.** 구현·검증 기록은 2026-11-09 기준이며, 11/10에는 문서 간 표현·링크·검증 표기를 보완했습니다. 구현한 범위, 확인한 결과와 남겨 둔 사항을 구분합니다. 개인별 작업 과정은 [BE-Aon](BE-Aon)·[BE-Aon-v2](BE-Aon-v2)·[BE-Ethan](BE-Ethan), 인프라 기록은 [Cloud](Cloud)·[Cloud2](Cloud2)를 참고합니다.
 
 - [구현 범위](#implemented-scope)
 - [배포·검증 및 알려진 사항](#verification)
@@ -31,6 +31,8 @@ BE 구현 기준은 `develop c581069`입니다. 아래는 기능 제공 범위�
 
 세부 계약: [API 설계 v2](API-설계-v2) · [ERD 설계 v2](ERD-설계-v2)
 
+문서에서는 사용자에게 제공하는 단위를 **교환권**, API·DB 명칭을 `gifts`로 표기합니다. **묶음 주문**은 여러 주문·교환권을 생성하는 동작이며, **주문 그룹(`order_groups`)**은 장바구니 체크아웃과 즉시 구매가 공유하는 저장·조회 단위입니다.
+
 <a name="verification"></a>
 
 ## 2. 배포·검증 및 알려진 사항
@@ -49,15 +51,15 @@ BE 구현 기준은 `develop c581069`입니다. 아래는 기능 제공 범위�
 
 ### 검증 기록 모아 보기
 
-| 구분 | 기준·환경·방법 | 확인 결과 |
-| --- | --- | --- |
-| BE 전체 자동 테스트 | 11/9, 구현 `develop c581069` / 문서 `f9071b2` 이후 설명 보완 / Node.js v24.11.1 / `npm test -- --runInBand` | 54개 suite·889개 test 통과. 기존 로컬 의존성 사용, DB 모킹 기반 |
-| 취소 관련 자동 테스트 | 11/9, 취소 관련 5개 Jest 파일 | 70개 test 통과. 전체 889개에 포함되며 별도로 합산하지 않음 |
-| 실제 DB 검증 | 기능별 실행 방법은 저장소 [TESTING.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/TESTING.md), 취소 구현 당시 기록은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) | 이번 문서 갱신에서는 DB 검증을 새로 실행하지 않음. 취소 전용 DB 재검증 스크립트는 아직 없음 |
-| 배포·운영 화면 | 위 11/7 팀 확인 표 및 [BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156)·[FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129) | 담당자 DB 완료 공유와 Ethan·Aon의 화면 확인 범위에 한정 |
-| 항목별 QA·보완 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) | 개별 결과의 기준 커밋·환경·미확인 항목을 확인. 일괄 완료 처리하지 않음 |
+| 날짜 | 검증 범위 | 기준 커밋·환경·명령 | 결과 | 미확인 사항 |
+| --- | --- | --- | --- | --- |
+| 11/9 | BE 전체 Jest | 구현 `develop c581069` / 문서 `f9071b2` 이후 설명 보완 / Node.js v24.11.1·기존 로컬 의존성 / `npm test -- --runInBand` | 54개 suite·889개 test 통과 | 실제 DB·브라우저·운영 환경 재검증은 아님 |
+| 11/9 | 취소 관련 선행 회귀 | 같은 구현 기준 / 취소 관련 5개 Jest 파일 | 5개 suite·70개 test 통과. 전체 889개에 포함, 합산하지 않음 | 실제 DB 잠금 경합 검증은 아님 |
+| 11/7 | DB 적용 공유·운영 화면 | 위 팀 확인 표 및 배포 [BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156)·[FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129) | Bio의 완료 공유 및 Ethan·Aon의 화면 확인 | 문서 갱신 중 DB·운영 테스트를 재실행하지 않음 |
 
-11/9 갱신 시 저장소 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 검토 중입니다. 위 main 문서 링크는 병합 전까지 이전 설명일 수 있으므로 해당 PR과 함께 확인합니다.
+실제 DB의 실행 방법은 [TESTING.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/TESTING.md), 취소 구현 당시 검증은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)를 참고합니다. 취소 전용 실제 DB 재검증 스크립트는 아직 없습니다. 항목별 QA·보완은 [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)·[#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)의 각 기록을 확인하며 일괄 완료 처리하지 않습니다.
+
+프로젝트 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 확인합니다. 이 PR은 develop 대상이므로, 병합해도 main에 별도로 반영하기 전까지 main 문서 링크는 이전 내용일 수 있습니다. Wiki 게시·develop 병합·main 반영은 서로 구분합니다.
 
 ### 알려진 표시 사항
 
