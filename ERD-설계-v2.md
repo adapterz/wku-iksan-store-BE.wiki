@@ -383,7 +383,7 @@ CREATE INDEX idx_sanctions_type_status
 - `notified_at`: 알림함(이슈 #97) 미확인 경고 판단용. **대상은 `type='warning'`뿐** — 정지는 별도 알림 흐름이 없고, `status='lifted'`로 해제된 경고도 `notified_at`이 NULL이면 계속 미확인 알림 대상에 포함됨([API 설계 v2 — 본인 제재 안내](API-설계-v2#sanction-notifications) 참고).
 - `idx_sanctions_type_status`는 관리자 대시보드의 활성 정지 조회(`type='suspension' AND status='active'`)를 지원.
 - `user_id`는 CASCADE(유저 삭제 시 제재 기록도 함께 삭제 — 단, `DELETE /api/users/me`가 활성 정지 중엔 삭제 자체를 막으므로 실제로는 `lifted`/만료된 기록만 CASCADE로 사라짐), `issued_by`는 SET NULL(제재를 내린 관리자가 나중에 탈퇴해도 제재 기록은 유지).
-- CHECK 제약은 `reviews`에만 우선 적용하기로 했으므로 여기서는 걸지 않음.
+- 이 테이블에는 CHECK 제약을 두지 않음(`type`·`status` 값은 애플리케이션에서 검증).
 - 마이그레이션: [migrate_user_sanctions.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_user_sanctions.sql), [migrate_sanction_notification.sql](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/migrate_sanction_notification.sql)(알림함 관련 보강).
 
 ---
