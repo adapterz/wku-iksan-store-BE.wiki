@@ -6,8 +6,9 @@
 출처: [API 설계](API-설계) · 구현 기준 `develop c581069`
 
 **개정 이력**
+- 2026-11-11: health를 포함해 명시된 HTTP 경로 56개를 라우터와 재대조하고 health 응답 예외를 명시했습니다. 기능 계약 변경은 없으며, 후속 과제는 [#158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)로 이관했습니다.
 - 2026-11-10: 기본 명세의 출처 링크 정리, 선물 도착 알림의 상태 조건과 인기 검색어 식별 해시 기준 통일. 프로젝트 문서의 develop 병합과 main 반영 시점을 구분했습니다.
-- 2026-11-09 추가 대조: 요청 제한의 적용 범위, 비밀번호 변경의 401/409 분기, 로그아웃 저장소 실패 시 500, FE의 충돌 안내 구현 상태를 정정했습니다. 저장소 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에서 관리합니다.
+- 2026-11-09 추가 대조: 요청 제한의 적용 범위, 비밀번호 변경의 401/409 분기, 로그아웃 저장소 실패 시 500, FE의 충돌 안내 구현 상태를 정정했습니다. 프로젝트 문서 보완은 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)에 정리했습니다.
 - 2026-11-09: 찜 목록 관심 수(#144), 탈퇴·주문 동시성(#151), 본인 후기 신고 차단(#152) 누락 보완. 교환권 취소는 11/7 main 배포 후 팀이 취소·내역·바코드 숨김·마이페이지 개수를 확인했습니다([BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156), [FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129)). 상세 상단 ‘오류’ 표시는 알려진 FE 표시 사항으로 기록하며 API 실패를 의미하지 않습니다.
 - 2026-11-07: [BE #154](https://github.com/adapterz/wku-iksan-store-BE/pull/154) 기준으로 7장에 미사용 교환권 취소와 조회·사용·알림 변경을 반영했습니다. 이 변경은 `develop` 기준이며 운영 배포 여부와는 별개입니다.
 - 2026-09-28: 이슈 #90 코드 대조 검토(Ethan) 반영 — 15장 관리자 신고 응답에 `authorId` 필드·작성자 삭제 시 `null` 가능성 명시, 17-2장 알림함(`unnotified`/`notify`)이 `warning`만 대상임을 명시, 18장 검색 로그 설명을 "식별자만 해시, 검색어는 원문 저장"으로 정정, 본문 장 번호 참조(18/19/20장) 정정. 문의 캐시 차단 누락은 코드 수정(PR #141)으로 해결.
@@ -16,7 +17,7 @@
 
 ## 0. 설계 원칙 (변경)
 - URL: `/api/{리소스 복수형}`, 하위 자원 `/:id`, 액션 `/:id/action`. 관리자 리소스는 `/api/admin/{리소스}` 하위에 둡니다.
-- 응답 포맷: `{ status, code, message, data, meta? }` (메타데이터가 필요할 때만 `meta` 포함)
+- 업무 API 응답: `{ status, code, message, data, meta? }` (메타데이터가 필요할 때만 `meta` 포함). 기동 확인용 `GET /api/health`는 예외로 `{ "status": "ok" }`를 반환하며 DB·Redis 연결 검증은 아닙니다.
 - 인증: `express-session` 쿠키 + `requireLogin` 미들웨어 (미인증 시 401 UNAUTHORIZED). 관리자 전용 API는 `requireLogin` 뒤에 `requireAdmin`을 추가로 요구하며, 로그인했지만 `role !== 'admin'`이면 `403 FORBIDDEN_NOT_ADMIN`입니다.
 - 필드 매핑: DB snake_case → 응답 camelCase
 - 에러코드 네이밍: `REQUIRED_*`, `INVALID_*`, `CANNOT_*`, `*_TOO_SHORT`, `*_TOO_LONG`, `*_NOT_FOUND`, `*_ALREADY_*`, `FORBIDDEN_*`, `INTERNAL_SERVER_ERROR`
@@ -243,7 +244,7 @@
 
 리뷰 상태 변경은 13장 관리자 API의 `PATCH /api/admin/reviews/:id/status`를 사용합니다.
 
-상세: [리뷰 API 구현·검증](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/REVIEWS.md), 스키마: [ERD.md 리뷰 테이블](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md#리뷰-테이블)
+상세: [리뷰 API 구현·검증](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/REVIEWS.md), 스키마: [ERD.md 리뷰 테이블](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/db/ERD.md#리뷰-테이블)
 
 ---
 
@@ -408,7 +409,7 @@
 | 409 | IDEMPOTENCY_KEY_REUSED / CART_BUSY | 키 충돌/잠금 재시도 소진 |
 | 500 | INTERNAL_SERVER_ERROR | 성공 여부 불명 시 같은 키로 재시도 |
 
-상세: [장바구니·묶음주문](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/CART_ORDER_GROUPS.md), [즉시구매](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/DIRECT_ORDER_GROUPS.md)
+상세: [장바구니·묶음주문](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/CART_ORDER_GROUPS.md), [즉시구매](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/DIRECT_ORDER_GROUPS.md)
 
 ---
 
@@ -514,7 +515,7 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 - 표에 없는 조회·수정·삭제 API, 로그아웃·비밀번호 변경에는 위 제한을 적용하지 않습니다. `keyword` 없는 일반 상품 목록은 상품 검색 제한을 건너뜁니다.
 - 인증 필수 API는 `requireLogin` 이후 서버 세션 `userId`를 사용합니다. 공개 상품 검색은 세션 `userId`가 있으면 회원 키, 없으면 IP 키를 사용하며 닉네임 검색과 별도 카운터입니다. 요청 본문의 `userId`는 신뢰하지 않습니다.
 
-상세: [API 반복 요청 제한](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/API_RATE_LIMITS.md)
+상세: [API 반복 요청 제한](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/API_RATE_LIMITS.md)
 
 ---
 
@@ -526,7 +527,7 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 - `POST /api/auth/logout`은 버전 검사를 하지 않습니다. 구버전 세션·세션 없음·반복 요청도 정상 정리 시 `200 LOGOUT_SUCCESS`이며, 세션 저장소 삭제 오류 시 쿠키 제거를 시도하고 `500 INTERNAL_SERVER_ERROR`를 반환합니다.
 - FE 프로필 화면은 공통 오류 매핑으로 `PASSWORD_CHANGE_CONFLICT` 재로그인 안내를 제공합니다(11/9 코드 대조). 로그인 화면의 429 전용 안내는 별도 미보완 사항이며, 이번 문서 정리는 화면 재검증 결과가 아닙니다.
 
-상세: [세션 무효화](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/SESSION_INVALIDATION.md)
+상세: [세션 무효화](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/SESSION_INVALIDATION.md)
 
 ---
 
@@ -569,9 +570,11 @@ API 자체는 10-3장에서 다뤘습니다. 여기서는 데이터 수집·보�
 
 기능별 상세 설명은 다음 프로젝트 문서에 있습니다. Wiki와 프로젝트 문서의 갱신 순서는 고정되어 있지 않습니다. 아래 링크는 main 기준입니다. [문서 보완 PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 develop 대상이므로, 병합 후에도 main에 별도로 반영하기 전까지 아래 문서는 이전 설명일 수 있습니다. 구현 확인 시 문서의 기준 커밋과 실제 코드를 함께 대조합니다.
 
-- [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/db/ERD.md) — 스키마 변경 종합
-- [docs/BE/CART_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/CART_ORDER_GROUPS.md), [docs/BE/DIRECT_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/DIRECT_ORDER_GROUPS.md)
-- [docs/BE/REVIEWS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/REVIEWS.md)
-- [docs/BE/GIFT_NOTIFICATIONS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/GIFT_NOTIFICATIONS.md)
-- [docs/BE/API_RATE_LIMITS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/API_RATE_LIMITS.md)
-- [docs/BE/SESSION_INVALIDATION.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/SESSION_INVALIDATION.md)
+- [db/ERD.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/db/ERD.md) — 스키마 변경 종합
+- [docs/BE/CART_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/CART_ORDER_GROUPS.md), [docs/BE/DIRECT_ORDER_GROUPS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/DIRECT_ORDER_GROUPS.md)
+- [docs/BE/REVIEWS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/REVIEWS.md)
+- [docs/BE/GIFT_NOTIFICATIONS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/GIFT_NOTIFICATIONS.md)
+- [docs/BE/API_RATE_LIMITS.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/API_RATE_LIMITS.md)
+- [docs/BE/SESSION_INVALIDATION.md](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/SESSION_INVALIDATION.md)
+
+위 프로젝트 문서 링크는 develop에 병합된 설명 기준입니다. main 배포본과 문서 갱신 시점이 다를 수 있으므로 실제 동작은 해당 배포 커밋과 함께 확인합니다.

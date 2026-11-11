@@ -4,6 +4,8 @@
 
 **현재 구현 범위는 마무리하고 남은 항목은 [향후 개선 과제 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)로 모읍니다.** 문서상 마감은 남은 문구·화면·운영 데이터까지 수정됐다는 뜻이 아닙니다. 이번 정리에서는 코드·SQL·운영 데이터를 변경하거나 main 병합·배포를 추가로 진행하지 않았습니다.
 
+**추가 우선 확인:** 11/11 GitHub Dependabot의 열린 경고 12건(Critical 1·High 1·Medium 9·Low 1)을 확인했습니다. 실제 운영에서의 악용 가능성·설치 버전은 미검증이며 패키지를 수정하지 않았습니다. 선택 기능 확장과 별개로 검토해야 하므로 [#158의 의존성 보안 항목](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에 기록합니다. 기능 마무리를 보안 보완 완료로 해석하지 않습니다.
+
 - [구현 범위](#implemented-scope)
 - [배포·검증 및 알려진 사항](#verification)
 - [향후 개선 과제](#future-improvements)
@@ -59,10 +61,13 @@ BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 
 | 11/9 | 취소 관련 선행 회귀 | 같은 구현 기준 / 취소 관련 5개 Jest 파일 | 5개 suite·70개 test 통과. 전체 889개에 포함, 합산하지 않음 | 실제 DB 잠금 경합 검증은 아님 |
 | 11/7 | DB 적용 공유·운영 화면 | 위 팀 확인 표 및 배포 [BE #156](https://github.com/adapterz/wku-iksan-store-BE/pull/156)·[FE #129](https://github.com/adapterz/wku-iksan-store-FE/pull/129) | Bio의 완료 공유 및 Ethan·Aon의 화면 확인 | 문서 갱신 중 DB·운영 테스트를 재실행하지 않음 |
 | 11/11 | FE 전체 회귀·초기 뒤로가기 보완 확인 | FE `main 948ea29` / 로컬 `npm test` 및 공통 뒤로가기 함수의 격리 실행 | 기존 테스트 284건 통과. 별도 확인에서 클릭 1회당 뒤로가기 1회·히스토리 없을 때 홈 이동·상품의 중복 바인딩 제거 확인 | Node 기반 로컬 테스트이며 운영 브라우저·실기기 재검증은 아님 |
+| 11/11 | BE 전체 회귀·문서 대조 | BE `develop 3b59864`에 문서 변경 / Node.js v24.11.1 / `npm test -- --runInBand` | 54개 suite·889개 test 통과. API v2의 HTTP 경로 56개(health 포함), ERD v2의 14개 테이블 컬럼명·명명된 제약 대조 | 실제 DB·브라우저·운영·모든 응답 필드의 동적 재검증 아님 |
 
-실제 DB의 실행 방법은 [TESTING.md](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/TESTING.md), 취소 구현 당시 검증은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)를 참고합니다. 취소 전용 실제 DB 재검증 스크립트는 아직 없습니다. [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)은 **Ethan이 별도 확인·해결했다고 공유한 결과를 근거로 이번 QA 작업을 마감**합니다. 기존 환경별 체크리스트는 기록으로 보존하며 미확인 칸을 일괄 통과 처리하지 않습니다. [#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)의 해결된 보완과 후속 과제로 옮긴 항목도 구분합니다.
+실제 DB의 실행 방법은 [TESTING.md — develop](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/TESTING.md), 취소 구현 당시 검증은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)를 참고합니다. 취소 전용 실제 DB 재검증 스크립트는 아직 없습니다. [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)은 **Ethan이 별도 확인·해결했다고 공유한 결과를 근거로 이번 QA 작업을 마감**합니다. 기존 환경별 체크리스트는 기록으로 보존하며 미확인 칸을 일괄 통과 처리하지 않습니다. [#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)의 해결된 보완과 후속 과제로 옮긴 항목도 구분합니다.
 
 프로젝트 문서 보완 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 11/10 develop에 병합됐습니다. main에는 별도 반영하지 않아 main 문서 링크는 이전 내용일 수 있습니다. Wiki 게시·develop 병합·main 반영은 서로 구분합니다.
+
+11/11 추가 일관성 보완은 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)에서 검토합니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/88d1d42d18de75027542243e5f0a2bbc30ec97b3/docs/README.md)·[마무리 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/88d1d42d18de75027542243e5f0a2bbc30ec97b3/docs/BE/CLOSEOUT.md)은 해당 검토 커밋의 고정 링크입니다. 과거 장바구니 검증 상태와 관심 수 PR #144의 누락된 후속 DB 검증 근거를 보완했습니다. 인프라 Wiki의 과거 운영 보고와 현재 배포 파일의 차이도 구분했으며 실제 운영 설정은 재확인하지 않았습니다.
 
 ### 알려진 표시·안내 사항
 
@@ -125,7 +130,7 @@ BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 
 | 자료 | 위치·확인 기준 |
 | --- | --- |
 | API·DB 계약 | [API v2](API-설계-v2) · [ERD v2](ERD-설계-v2). 원본 설계는 역사적 기록으로 보존 |
-| 실행·테스트·배포 절차 | [README](https://github.com/adapterz/wku-iksan-store-BE/blob/main/README.md). 실제 환경과 적용 이력 별도 확인 |
+| 실행·테스트·배포 절차 | [README — develop](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/README.md). 실제 환경과 적용 이력 별도 확인 |
 | 검증 결과·화면 증빙 | [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)와 각 PR. 기준 커밋·환경·미확인 범위를 함께 기록 |
 | 보완·보류 사항 | [#158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에서 관리. 과거 보완·검증 기록은 [#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)에 보존 |
 | 마무리 범위 기록 | [#146](https://github.com/adapterz/wku-iksan-store-BE/issues/146)의 최종 정리와 #158의 이관 범위. A/B안 모든 후보를 구현한 것은 아님 |
