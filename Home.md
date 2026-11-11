@@ -9,12 +9,12 @@
 | 확인할 내용 | 문서 |
 | --- | --- |
 | 구현 범위·배포 확인·알려진 사항 | [BE 구현 현황 및 마무리 기록](BE-구현-현황-및-마무리-기록) |
-| 후속 기능 후보·선행 조건 | [향후 개선 과제](BE-구현-현황-및-마무리-기록#future-improvements) |
+| 남은 안내·후속 기능 후보 | [향후 개선 과제](BE-구현-현황-및-마무리-기록#future-improvements) · [관리 이슈 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158) |
 | 현재 API·DB 구조 | [API 설계 v2](API-설계-v2) · [ERD 설계 v2](ERD-설계-v2) |
 | 로컬 실행·테스트·배포 절차 | [프로젝트 README](https://github.com/adapterz/wku-iksan-store-BE/blob/main/README.md) |
 | 검증 기록·보완 이력·마무리 논의 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) · [범위 #146](https://github.com/adapterz/wku-iksan-store-BE/issues/146) |
 
-11/9 정리 기준, 교환권 취소는 배포 후 팀이 주요 흐름을 확인했습니다. 취소 상세 상단의 ‘오류’ 표시는 알려진 사항으로 남겼습니다. **이 기록은 프로젝트 전체 종료나 전체 QA 완료 선언이 아니며**, 향후 개선 과제 역시 확정 일정이 아닌 제안입니다.
+11/11 정리 기준, 교환권 취소는 배포 후 팀이 주요 흐름을 확인했고, 통합 테스트는 Ethan의 별도 확인·해결 공유를 근거로 마감합니다. 남은 취소·환불 문구, 정책 안내와 개선 후보는 **#158에 모아 후속 관리**합니다. 문서상 마감은 남은 화면·상품 데이터까지 수정됐다는 뜻이 아니며, 확인하지 않은 환경을 모두 통과 처리하지 않습니다.
 
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)
