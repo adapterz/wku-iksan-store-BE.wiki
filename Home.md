@@ -21,7 +21,9 @@
 
 11/14 기준 의존성 보안 패치는 main 반영·배포와 Bio의 운영 컨테이너 버전 확인까지 마쳐 **#160을 종료했습니다.** 열린 GitHub 경고는 개발용 deepmerge Low 1건이며, 해결 완료가 아닌 보류 과제로 #158에 남겼습니다.
 
-최종 문서 정리는 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159), 전체 문서 위치는 [PR 브랜치의 프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/README.md)에서 확인합니다. Wiki 갱신과 문서 PR의 병합은 별개이며 이번 정리로 추가 배포하지 않습니다.
+최종 프로젝트 문서는 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)로 develop에, [PR #165](https://github.com/adapterz/wku-iksan-store-BE/pull/165)로 main에 반영했습니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/README.md)에서 확인할 수 있습니다. main 반영 차이는 Markdown 27개이며 제품 코드·의존성·SQL·배포 설정은 변경하지 않았습니다.
+
+11/14 main 문서 반영으로 실행된 [자동 배포](https://github.com/adapterz/wku-iksan-store-BE/actions/runs/43583543207)는 성공했고, 배포 후 읽기 전용 운영 점검 33건도 통과했습니다. 구매·취소 등 운영 데이터를 바꾸는 테스트는 포함하지 않았습니다.
 
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)

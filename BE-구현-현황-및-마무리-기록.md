@@ -2,7 +2,7 @@
 
 **팀 공용 정리입니다.** 2026-11-14 의존성 보안 패치의 배포·운영 확인 결과까지 갱신했습니다. 구현한 범위, 확인한 결과와 남겨 둔 사항을 구분합니다. 개인별 작업 과정은 [BE-Aon](BE-Aon)·[BE-Aon-v2](BE-Aon-v2)·[BE-Ethan](BE-Ethan), 인프라 기록은 [Cloud](Cloud)·[Cloud2](Cloud2)를 참고합니다.
 
-**현재 구현 범위는 마무리하고 남은 항목은 [향후 개선 과제 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)로 모읍니다.** 문서상 마감은 남은 문구·화면·운영 데이터까지 수정됐다는 뜻이 아닙니다. 이번 정리에서는 코드·SQL·운영 데이터를 변경하거나 main 병합·배포를 추가로 진행하지 않았습니다.
+**현재 구현 범위는 마무리하고 남은 항목은 [향후 개선 과제 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)로 모읍니다.** 문서상 마감은 남은 문구·화면·운영 데이터까지 수정됐다는 뜻이 아닙니다. 최종 문서는 develop과 main에 반영했으며 코드·SQL·운영 데이터는 변경하지 않았습니다.
 
 **보안 패치 완료:** 11/11의 열린 경고 12건은 패치 전 기록입니다. 운영·개발용 패치와 배포, 11/14 운영 설치 버전 확인을 마쳐 [#160](https://github.com/adapterz/wku-iksan-store-BE/issues/160)을 종료했습니다. 현재 열린 GitHub 경고는 개발용 deepmerge Low 1건이며 [#158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에서 후속 관리합니다. 모든 취약점이 해결됐거나 위험이 없다는 뜻은 아닙니다.
 
@@ -15,7 +15,7 @@
 
 ## 1. 구현 범위
 
-아래 기능 범위는 `develop c581069` 이후의 마무리 기록입니다. 11/14 최신 확인 기준은 BE `develop ca0a65e`·`main fd03aea`이며 의존성 보안 패치까지 반영됐습니다. PR #159의 최종 문서 정리는 별도로 검토합니다. 기능 제공 범위가 모든 환경의 운영 QA 완료를 뜻하지는 않습니다.
+아래 기능 범위는 `develop c581069` 이후의 마무리 기록입니다. 11/14 최종 문서 반영 기준은 BE `develop dc14c86`·`main 8276ef8`입니다. 의존성 보안 패치와 최종 문서가 반영됐으며 두 브랜치의 파일 내용은 동일합니다. 기능 제공 범위가 모든 환경의 운영 QA 완료를 뜻하지는 않습니다.
 
 | 영역 | 구현 내용 |
 | --- | --- |
@@ -65,9 +65,9 @@
 
 실제 DB의 실행 방법은 [TESTING.md — develop](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/TESTING.md), 취소 구현 당시 검증은 [#154](https://github.com/adapterz/wku-iksan-store-BE/pull/154)를 참고합니다. 취소 전용 실제 DB 재검증 스크립트는 아직 없습니다. [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)은 **Ethan이 별도 확인·해결했다고 공유한 결과를 근거로 이번 QA 작업을 마감**합니다. 기존 환경별 체크리스트는 기록으로 보존하며 미확인 칸을 일괄 통과 처리하지 않습니다. [#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)의 해결된 보완과 후속 과제로 옮긴 항목도 구분합니다.
 
-프로젝트 문서 보완 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 11/10 develop에 병합됐습니다. main에는 별도 반영하지 않아 main 문서 링크는 이전 내용일 수 있습니다. Wiki 게시·develop 병합·main 반영은 서로 구분합니다.
+프로젝트 문서 보완 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 11/10 develop에 병합됐고, #159의 추가 정리까지 포함해 11/14 [PR #165](https://github.com/adapterz/wku-iksan-store-BE/pull/165)로 main에 반영했습니다.
 
-추가 일관성 보완과 11/14 최종 상태 정리는 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)에서 검토합니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/README.md)·[마무리 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/BE/CLOSEOUT.md)은 PR 브랜치 링크입니다. 과거 장바구니 검증 상태와 관심 수 PR #144의 후속 DB 검증 근거를 보완했고, 최신 보안 패치·watch 실행 안내를 유지했습니다. 과거 인프라 보고와 현재 배포 파일의 차이를 구분했으며 운영 설정 전반을 재검증한 것은 아닙니다.
+추가 일관성 보완과 11/14 최종 상태 정리 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)는 develop 병합을 완료했습니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/README.md)·[마무리 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/CLOSEOUT.md)은 main의 최종 문서로 연결합니다. 과거 장바구니 검증 상태와 관심 수 PR #144의 후속 DB 검증 근거를 보완했고, 최신 보안 패치·watch 실행 안내를 유지했습니다. 과거 인프라 보고와 현재 배포 파일의 차이를 구분했으며 운영 설정 전반을 재검증한 것은 아닙니다.
 
 ### 의존성 보안 패치 최종 확인 — 11/14
 
@@ -81,7 +81,15 @@
 | 잔여 경고 | 패치 검증 환경의 운영 audit 0건. 11/14 GitHub 열린 경고는 개발용 deepmerge Low 1건. 전체 audit의 Low 5개 영향 패키지는 같은 원인에서 파생된 항목 |
 | 마감 | #160 완료 종료. deepmerge는 해결 완료가 아니라 #158의 보류 과제로 유지 |
 
-위 테스트는 패치 당시의 확인 기록입니다. 이번 Wiki 수정 중 운영 테스트를 다시 실행한 것은 아닙니다. 실행 방식·재검증 명령은 [개발용 의존성 보안 검토](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/BE/DEV_DEPENDENCY_SECURITY.md)를 참고합니다.
+위 테스트는 보안 패치 당시의 확인 기록입니다. 아래의 문서 main 반영 후 점검과 시점을 구분합니다. 실행 방식·재검증 명령은 [개발용 의존성 보안 검토](https://github.com/adapterz/wku-iksan-store-BE/blob/main/docs/BE/DEV_DEPENDENCY_SECURITY.md)를 참고합니다.
+
+### 최종 문서 main 반영 — 11/14
+
+- **반영:** [#159](https://github.com/adapterz/wku-iksan-store-BE/pull/159) develop `dc14c86` → [#165](https://github.com/adapterz/wku-iksan-store-BE/pull/165) main `8276ef8`. 최종 파일 내용은 동일하며 main 대비 Markdown 27개만 변경했습니다.
+- **검증:** PR 자동 검사 4개 통과. 프로젝트 문서 28개와 관련 Wiki 7개 페이지의 링크·명령·구조 대조 통과.
+- **배포:** 기존 main push 자동화에 따라 [배포 실행 43583543207](https://github.com/adapterz/wku-iksan-store-BE/actions/runs/43583543207) 성공.
+- **운영 점검:** 11/14 19:06 KST 읽기 전용 33건 통과. health, 상품·카테고리·브랜드·랭킹 조회, 입력 검증, 비로그인 접근 차단 및 HTML 문서 응답을 확인했습니다. 실제 로그인·구매·취소·브라우저 조작·부하 테스트는 제외했습니다.
+- **후속 관리:** #158을 유지합니다. deepmerge와 알려진 문구·표시 문제를 해결 완료로 바꾸지 않습니다.
 
 ### 알려진 표시·안내 사항
 
