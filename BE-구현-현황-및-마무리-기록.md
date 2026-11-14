@@ -1,10 +1,10 @@
 # BE 구현 현황 및 마무리 기록
 
-**팀 공용 정리입니다.** 2026-11-11 기존 구현·검증 기록과 이슈 마감 기준을 갱신했습니다. 구현한 범위, 확인한 결과와 남겨 둔 사항을 구분합니다. 개인별 작업 과정은 [BE-Aon](BE-Aon)·[BE-Aon-v2](BE-Aon-v2)·[BE-Ethan](BE-Ethan), 인프라 기록은 [Cloud](Cloud)·[Cloud2](Cloud2)를 참고합니다.
+**팀 공용 정리입니다.** 2026-11-14 의존성 보안 패치의 배포·운영 확인 결과까지 갱신했습니다. 구현한 범위, 확인한 결과와 남겨 둔 사항을 구분합니다. 개인별 작업 과정은 [BE-Aon](BE-Aon)·[BE-Aon-v2](BE-Aon-v2)·[BE-Ethan](BE-Ethan), 인프라 기록은 [Cloud](Cloud)·[Cloud2](Cloud2)를 참고합니다.
 
 **현재 구현 범위는 마무리하고 남은 항목은 [향후 개선 과제 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)로 모읍니다.** 문서상 마감은 남은 문구·화면·운영 데이터까지 수정됐다는 뜻이 아닙니다. 이번 정리에서는 코드·SQL·운영 데이터를 변경하거나 main 병합·배포를 추가로 진행하지 않았습니다.
 
-**추가 우선 확인:** 11/11 GitHub Dependabot의 열린 경고 12건(Critical 1·High 1·Medium 9·Low 1)을 확인했습니다. 실제 운영에서의 악용 가능성·설치 버전은 미검증이며 패키지를 수정하지 않았습니다. 선택 기능 확장과 별개로 검토해야 하므로 [#158의 의존성 보안 항목](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에 기록합니다. 기능 마무리를 보안 보완 완료로 해석하지 않습니다.
+**보안 패치 완료:** 11/11의 열린 경고 12건은 패치 전 기록입니다. 운영·개발용 패치와 배포, 11/14 운영 설치 버전 확인을 마쳐 [#160](https://github.com/adapterz/wku-iksan-store-BE/issues/160)을 종료했습니다. 현재 열린 GitHub 경고는 개발용 deepmerge Low 1건이며 [#158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에서 후속 관리합니다. 모든 취약점이 해결됐거나 위험이 없다는 뜻은 아닙니다.
 
 - [구현 범위](#implemented-scope)
 - [배포·검증 및 알려진 사항](#verification)
@@ -15,7 +15,7 @@
 
 ## 1. 구현 범위
 
-BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 3b59864`는 `main c94bb47`과 비교해 프로젝트 문서만 추가 변경된 상태입니다. 아래는 기능 제공 범위이며 모든 환경의 운영 QA 완료를 뜻하지 않습니다.
+아래 기능 범위는 `develop c581069` 이후의 마무리 기록입니다. 11/14 최신 확인 기준은 BE `develop ca0a65e`·`main fd03aea`이며 의존성 보안 패치까지 반영됐습니다. PR #159의 최종 문서 정리는 별도로 검토합니다. 기능 제공 범위가 모든 환경의 운영 QA 완료를 뜻하지는 않습니다.
 
 | 영역 | 구현 내용 |
 | --- | --- |
@@ -67,7 +67,21 @@ BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 
 
 프로젝트 문서 보완 [PR #157](https://github.com/adapterz/wku-iksan-store-BE/pull/157)은 11/10 develop에 병합됐습니다. main에는 별도 반영하지 않아 main 문서 링크는 이전 내용일 수 있습니다. Wiki 게시·develop 병합·main 반영은 서로 구분합니다.
 
-11/11 추가 일관성 보완은 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)에서 검토합니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/88d1d42d18de75027542243e5f0a2bbc30ec97b3/docs/README.md)·[마무리 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/88d1d42d18de75027542243e5f0a2bbc30ec97b3/docs/BE/CLOSEOUT.md)은 해당 검토 커밋의 고정 링크입니다. 과거 장바구니 검증 상태와 관심 수 PR #144의 누락된 후속 DB 검증 근거를 보완했습니다. 인프라 Wiki의 과거 운영 보고와 현재 배포 파일의 차이도 구분했으며 실제 운영 설정은 재확인하지 않았습니다.
+추가 일관성 보완과 11/14 최종 상태 정리는 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159)에서 검토합니다. [프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/README.md)·[마무리 기록](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/BE/CLOSEOUT.md)은 PR 브랜치 링크입니다. 과거 장바구니 검증 상태와 관심 수 PR #144의 후속 DB 검증 근거를 보완했고, 최신 보안 패치·watch 실행 안내를 유지했습니다. 과거 인프라 보고와 현재 배포 파일의 차이를 구분했으며 운영 설정 전반을 재검증한 것은 아닙니다.
+
+### 의존성 보안 패치 최종 확인 — 11/14
+
+| 구분 | 결과·근거 |
+| --- | --- |
+| 운영용 패치 | [#161](https://github.com/adapterz/wku-iksan-store-BE/pull/161) → [#162](https://github.com/adapterz/wku-iksan-store-BE/pull/162) main 반영·배포 |
+| 개발용 패치 | [#163](https://github.com/adapterz/wku-iksan-store-BE/pull/163) → [#164](https://github.com/adapterz/wku-iksan-store-BE/pull/164). glob·brace-expansion 보완, nodemon을 Node.js 내장 watch로 대체 |
+| 로컬·CI | 격리 설치에서 전체 Jest·커버리지 각각 54 suites·889 tests, 보안 회귀 20건, watch 6건 통과. [CI](https://github.com/adapterz/wku-iksan-store-BE/actions/runs/43396101865)의 Linux 전체 테스트 및 Windows·Linux·macOS watch 통과 |
+| 배포·운영 조회 | main `fd03aea`, 11/13 [배포 성공](https://github.com/adapterz/wku-iksan-store-BE/actions/runs/43418283339). 읽기 전용 운영 점검 33건과 재점검 통과. 운영 구매·취소·부하 테스트는 제외 |
+| 운영 컨테이너 | 11/14 [Bio 확인](https://github.com/adapterz/wku-iksan-store-BE/issues/160#issuecomment-6875366369): express 4.22.3 / body-parser 1.20.9 / proxy-addr 2.0.8 / qs 6.16.2 / ip-address 10.7.6 / mysql2 3.24.6 / sql-escaper 1.5.2. 배포 lock과 일치 |
+| 잔여 경고 | 패치 검증 환경의 운영 audit 0건. 11/14 GitHub 열린 경고는 개발용 deepmerge Low 1건. 전체 audit의 Low 5개 영향 패키지는 같은 원인에서 파생된 항목 |
+| 마감 | #160 완료 종료. deepmerge는 해결 완료가 아니라 #158의 보류 과제로 유지 |
+
+위 테스트는 패치 당시의 확인 기록입니다. 이번 Wiki 수정 중 운영 테스트를 다시 실행한 것은 아닙니다. 실행 방식·재검증 명령은 [개발용 의존성 보안 검토](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/BE/DEV_DEPENDENCY_SECURITY.md)를 참고합니다.
 
 ### 알려진 표시·안내 사항
 
@@ -104,6 +118,7 @@ BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 
 | DB 검증·변경 이력 관리 | 취소 경합의 실제 DB 검증을 격리된 테스트 DB에서 재실행 가능한 스크립트로 정리하고 마이그레이션 적용 이력 관리. 운영 자동 적용은 백업·실패 복구 절차를 별도 검토 |
 | 세션 저장소 | 현재 메모리 세션은 서버 재시작 시 초기화되고 다중 서버에서 공유되지 않음. 로그인 유지·확장이 필요할 때 외부 저장소와 만료 정책을 함께 검토 |
 | 소규모 화면 개선 | 기존 아이콘·완료 화면·구분선 등은 FE에서 필요 여부 재확인. 카테고리 뒤로가기가 이전 카테고리로 이동하는 것은 의도된 동작으로 구분 |
+| 개발용 deepmerge 경고 | 공식 수정 버전·Jest 대응을 확인한 뒤 재검토. 외부 preset·설정을 검토 없이 실행하지 않으며 경고를 임의로 숨기지 않음. #160 패치 완료와 별개인 #158 보류 항목 |
 
 ### 사용자 기능 확장
 
@@ -133,6 +148,7 @@ BE 기능 구현 기준은 `develop c581069`입니다. 11/11 확인한 `develop 
 | 실행·테스트·배포 절차 | [README — develop](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/README.md). 실제 환경과 적용 이력 별도 확인 |
 | 검증 결과·화면 증빙 | [#126](https://github.com/adapterz/wku-iksan-store-BE/issues/126)와 각 PR. 기준 커밋·환경·미확인 범위를 함께 기록 |
 | 보완·보류 사항 | [#158](https://github.com/adapterz/wku-iksan-store-BE/issues/158)에서 관리. 과거 보완·검증 기록은 [#138](https://github.com/adapterz/wku-iksan-store-BE/issues/138)에 보존 |
+| 의존성 보안 마감 | [#160](https://github.com/adapterz/wku-iksan-store-BE/issues/160): 패치·배포 완료, [Bio의 운영 버전 확인](https://github.com/adapterz/wku-iksan-store-BE/issues/160#issuecomment-6875366369). deepmerge는 #158로 이관 |
 | 마무리 범위 기록 | [#146](https://github.com/adapterz/wku-iksan-store-BE/issues/146)의 최종 정리와 #158의 이관 범위. A/B안 모든 후보를 구현한 것은 아님 |
 
 이슈는 구현 완료와 후속 이관을 구분해 종료합니다. 남은 항목은 새 이슈에서 확인할 수 있게 보존하며, 문서 정리만으로 실제 동작·운영 데이터까지 해결된 것으로 표시하지 않습니다.

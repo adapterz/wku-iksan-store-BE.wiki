@@ -12,13 +12,16 @@
 | 남은 안내·후속 기능 후보 | [향후 개선 과제](BE-구현-현황-및-마무리-기록#future-improvements) · [관리 이슈 #158](https://github.com/adapterz/wku-iksan-store-BE/issues/158) |
 | 현재 API·DB 구조 | [API 설계 v2](API-설계-v2) · [ERD 설계 v2](ERD-설계-v2) |
 | 로컬 실행·테스트·배포 절차 | [프로젝트 README — develop](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/README.md) |
+| 의존성 보안 패치·운영 확인 | [완료 기록 #160](https://github.com/adapterz/wku-iksan-store-BE/issues/160) · [개발용 패치·watch 안내](https://github.com/adapterz/wku-iksan-store-BE/blob/develop/docs/BE/DEV_DEPENDENCY_SECURITY.md) |
 | 검증 기록·보완 이력·마무리 논의 | [검증 #126](https://github.com/adapterz/wku-iksan-store-BE/issues/126) · [보완 #138](https://github.com/adapterz/wku-iksan-store-BE/issues/138) · [범위 #146](https://github.com/adapterz/wku-iksan-store-BE/issues/146) |
 
 11/11 정리 기준, 교환권 취소는 배포 후 팀이 주요 흐름을 확인했고, 통합 테스트는 Ethan의 별도 확인·해결 공유를 근거로 마감합니다. 남은 취소·환불 문구, 정책 안내와 개선 후보는 **#158에 모아 후속 관리**합니다. 문서상 마감은 남은 화면·상품 데이터까지 수정됐다는 뜻이 아니며, 확인하지 않은 환경을 모두 통과 처리하지 않습니다.
 
 프로젝트 문서는 develop의 검토·병합 내용과 main 배포본을 구분합니다. 날짜별 회의·개인 작업·인프라 보고는 당시 기록으로 보존하며 현재 운영 상태는 해당 기록만으로 단정하지 않습니다.
 
-추가 일관성 보완은 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159), 전체 문서 위치는 [검토 커밋의 프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/88d1d42d18de75027542243e5f0a2bbc30ec97b3/docs/README.md)에서 확인합니다. 11/11 새로 확인한 의존성 보안 경고는 #158에 기록했으며 미해결 상태입니다.
+11/14 기준 의존성 보안 패치는 main 반영·배포와 Bio의 운영 컨테이너 버전 확인까지 마쳐 **#160을 종료했습니다.** 열린 GitHub 경고는 개발용 deepmerge Low 1건이며, 해결 완료가 아닌 보류 과제로 #158에 남겼습니다.
+
+최종 문서 정리는 [PR #159](https://github.com/adapterz/wku-iksan-store-BE/pull/159), 전체 문서 위치는 [PR 브랜치의 프로젝트 문서 목차](https://github.com/adapterz/wku-iksan-store-BE/blob/docs/20261111-closeout-consistency/docs/README.md)에서 확인합니다. Wiki 갱신과 문서 PR의 병합은 별개이며 이번 정리로 추가 배포하지 않습니다.
 
 ## 직무별 문서화
 - BE (DB 스키마·시드 데이터 관리 업무 포함 — 기존 DB 직무가 BE로 통합됨. 관련 기록은 이 저장소의 `docs/DB/` 참고)
